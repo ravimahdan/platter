@@ -1,0 +1,65 @@
+[package]
+name = "platter"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+description = "A fast, drive-first file manager for Linux"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/ravimahdan/platter"
+# A program and no library, so it does not belong on crates.io.
+publish = false
+
+[lib]
+name = "platter"
+path = "src/lib.rs"
+
+[[bin]]
+name = "platter"
+path = "src/main.rs"
+
+[dependencies]
+eframe = { version = "0.38", default-features = false, features = ["glow", "x11", "wayland", "clipboard", "default_fonts", "system_fonts", "accesskit"] }
+egui-phosphor = { version = "0.15", default-features = false, features = ["regular", "fill"] }
+rustix = { version = "1.1", features = ["fs", "event", "process", "net", "stdio", "time"] }
+libc = "0.2"
+rayon = "1.12"
+memchr = "2"
+md5 = "0.8"
+png = "0.18"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif", "webp", "bmp", "ico", "tiff"] }
+jpeg-decoder = { version = "0.3", features = ["rayon"] }
+resvg = "0.51"
+raw-window-handle = "0.6"
+x11rb = { version = "0.13", features = ["xfixes"] }
+wl-clipboard-rs = "0.9"
+
+log = "0.4"
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs", "bzip2", "deflate64", "zstd", "aes-crypto"] }
+tar = { version = "0.4", default-features = false }
+flate2 = { version = "1.2", default-features = false, features = ["zlib-rs"] }
+bzip2 = "0.6"
+lzma-rust2 = "0.27"
+zstd = { version = "0.14", default-features = false, features = ["zstdmt"] }
+sevenz-rust2 = { version = "0.30", default-features = false, features = ["aes256", "bzip2", "compress", "ppmd", "deflate", "zstd"] }
+
+[dev-dependencies]
+tempfile = "3"
+proptest = { version = "1.12", default-features = false, features = ["std"] }
+egui_kittest = { version = "0.38.1", default-features = false, features = ["eframe"] }
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = true
+
+# For trying things out: nearly as fast to run, much quicker to build.
+[profile.quick]
+inherits = "release"
+lto = "off"
+codegen-units = 16
+incremental = true
+strip = false

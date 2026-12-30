@@ -1,0 +1,23 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=Platter
+GenericName=File Manager
+Comment=See your drives and manage your files
+Exec=platter %u
+Icon=@ID@
+Terminal=false
+Categories=System;FileTools;FileManager;
+MimeType=inode/directory;
+Keywords=files;folders;drives;disk;space;archive;
+StartupNotify=true
+StartupWMClass=@ID@
+Actions=home;trash;
+
+[Desktop Action home]
+Name=Home
+Exec=platter --home
+
+[Desktop Action trash]
+Name=Trash
+Exec=platter trash:///

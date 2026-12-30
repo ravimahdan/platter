@@ -1,0 +1,53 @@
+.TH PLATTER 1 "@DATE@" "platter @VERSION@" "User Commands"
+.SH NAME
+platter \- a fast, drive-first file manager
+.SH SYNOPSIS
+.B platter
+[\fIoptions\fR] [\fIfolder or file\fR]
+.SH DESCRIPTION
+Platter shows your drives, how full they are, and the files on them.
+Without a folder it opens on the drives. A file is shown in its folder.
+Addresses that start with \fBfile://\fR and \fBtrash:///\fR work as well.
+.SH OPTIONS
+.TP
+.B \-\-home
+Open the home folder.
+.TP
+.BR \-\-light ", " \-\-dark
+Light or dark colours, this time only.
+.TP
+.BR \-h ", " \-\-help
+Show a short help.
+.TP
+.BR \-V ", " \-\-version
+Show the version.
+.SH KEYS
+Press \fBF1\fR in the window for all of them.
+.SH FILES
+.TP
+.I ~/.config/platter/settings
+The settings. A damaged file is kept as \fIsettings.damaged\fR.
+.TP
+.I ~/.config/platter/actions
+Your own entries of the right-click menu.
+.TP
+.I ~/.config/gtk\-3.0/bookmarks
+The bookmarks, shared with other file managers.
+.TP
+.I ~/.local/state/platter/log
+What went wrong. No names of files are written unless you ask for that.
+.TP
+.I ~/.cache/platter
+Pages of office documents. Safe to delete.
+.SH ENVIRONMENT
+.TP
+.B PLATTER_LOG
+How much is logged:
+.BR off ", " error ", " warn ", " info " (usual), " debug " or " trace .
+From \fBdebug\fR on the log contains names of files.
+.TP
+.B TERMINAL
+The terminal to open, before the ones Platter finds itself.
+.SH SEE ALSO
+.BR xdg\-open (1),
+.BR udisksctl (1)

@@ -1,0 +1,18 @@
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      # egui and eframe only work in the same version.
+      egui:
+        patterns: ["egui*", "eframe"]
+      others:
+        patterns: ["*"]
+        exclude-patterns: ["egui*", "eframe"]
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

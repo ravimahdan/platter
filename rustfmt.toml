@@ -1,0 +1,3 @@
+# As wide as two windows side by side allow.
+max_width = 120
+use_small_heuristics = "Max"

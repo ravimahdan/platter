@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- What the desktop asks before "Open as root". It counts for /usr/bin/platter
+     only, so scripts/stage.sh puts it into packages for the system alone. The
+     program looks for it before it relies on it: src/core/apps.rs. -->
+<policyconfig>
+  <vendor>The Platter contributors</vendor>
+  <action id="@ID@.root">
+    <description>Open a folder in Platter as root</description>
+    <message>Platter</message>
+    <icon_name>@ID@</icon_name>
+    <!-- Never auth_admin_keep: for some minutes, any other program could then
+         start a file manager with all rights, without a password. -->
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/platter</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+</policyconfig>

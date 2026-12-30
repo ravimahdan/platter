@@ -1,0 +1,10 @@
+# What the sandbox of the Flatpak lets through, one option of
+# `flatpak build-finish` in each line. The manifest names the same.
+--share=ipc
+--socket=wayland
+--socket=fallback-x11
+--device=dri
+# It is a file manager: it has to see the files and the drives.
+--filesystem=host
+--filesystem=/media
+--filesystem=/run/media
