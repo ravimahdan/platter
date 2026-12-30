@@ -28,7 +28,7 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png",
 jpeg-decoder = { version = "0.3", features = ["rayon"] }
 resvg = "0.51"
 raw-window-handle = "0.6"
-x11rb = { version = "0.13", features = ["xfixes"] }
+x11rb = { version = "0.14", features = ["xfixes"] }
 
 log = "0.4"
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs", "bzip2", "deflate64", "zstd", "aes-crypto"] }
