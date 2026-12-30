@@ -1,0 +1,35 @@
+# Known problems in the libraries, their licences and where they come from.
+name: Security
+
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  push:
+    branches: [main]
+    paths: [Cargo.lock, Cargo.toml, deny.toml]
+  pull_request:
+    paths: [Cargo.lock, Cargo.toml, deny.toml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  libraries:
+    name: Libraries
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      DENY: 0.22.3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/bin/cargo-deny
+          key: cargo-deny-${{ env.DENY }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: cargo install --locked "cargo-deny@$DENY"
+      - run: make audit

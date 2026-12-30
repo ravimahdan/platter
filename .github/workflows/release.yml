@@ -1,0 +1,67 @@
+# A tag such as v0.1.0 makes a draft of a release. A person looks at it and
+# publishes it; see docs/RELEASING.md.
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]*"]
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    name: Does the tag fit?
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - env:
+          TAG: ${{ github.ref_name }}
+        run: scripts/check-version.sh "$TAG"
+
+  checks:
+    needs: version
+    uses: ./.github/workflows/ci.yml
+
+  packages:
+    needs: version
+    uses: ./.github/workflows/package.yml
+
+  draft:
+    name: Draft of the release
+    needs: [checks, packages]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write # to make the draft, and only here
+    env:
+      TAG: ${{ github.ref_name }}
+      CYCLONEDX: 0.5.10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: packages-*
+          path: dist
+          merge-multiple: true
+      - name: List of the libraries in it (SBOM)
+        run: |
+          cargo install --locked "cargo-cyclonedx@$CYCLONEDX"
+          cargo cyclonedx --format json --override-filename sbom
+          mv sbom.json "dist/platter-${TAG#v}-sbom.cdx.json"
+      - name: Checksums, and what has changed
+        run: |
+          mv dist/arch/PKGBUILD dist/PKGBUILD
+          rm -r dist/arch
+          make sums
+          awk -v v="${TAG#v}" '/^## /{on=index($0, "## [" v "]")==1; next} on' CHANGELOG.md > notes.md
+          test -s notes.md
+      - name: Draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$TAG" --draft --verify-tag --title "Platter ${TAG#v}" --notes-file notes.md dist/*

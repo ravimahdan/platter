@@ -1,0 +1,29 @@
+# The manifest for flatpak-builder, as a store such as Flathub needs it: it
+# builds from the source, without the network. README.md says how to use it.
+id: @ID@
+runtime: org.freedesktop.Platform
+runtime-version: '@RUNTIME@'
+sdk: org.freedesktop.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+command: platter
+finish-args:
+@PERMISSIONS@
+build-options:
+  append-path: /usr/lib/sdk/rust-stable/bin
+  env:
+    CARGO_HOME: /run/build/platter/cargo
+modules:
+  - name: platter
+    buildsystem: simple
+    build-commands:
+      - cargo --offline build --release --locked
+      - cargo --offline test --locked --lib
+      - DIST=$PWD/dist scripts/stage.sh $FLATPAK_DEST ""
+      - rm -r $FLATPAK_DEST/share/man
+    sources:
+      - type: archive
+        @SOURCE@
+        sha256: @SHA256@
+      # The libraries, each with its checksum, from Cargo.lock.
+      - cargo-sources.json

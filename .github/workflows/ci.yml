@@ -1,0 +1,84 @@
+# Every change: format, warnings, tests, on both kinds of processor.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # The release runs the same checks before it makes anything.
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  # The release calls this file too, and must not stop another run.
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    name: Check and test (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-24.04 }
+          - { arch: aarch64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+            target
+          key: check-${{ matrix.arch }}-${{ hashFiles('Cargo.lock') }}
+      - name: Rust, and programs that some tests compare with
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy,rustfmt
+          rustup default stable
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends bubblewrap zip unzip 7zip zstd poppler-utils strace appstream desktop-file-utils
+      - run: make format-check
+      - run: make lint
+      - run: make test
+      - run: make docs
+      - run: make version
+      # Ubuntu does not let everybody make a sandbox; on this machine, that is
+      # thrown away afterwards, it may.
+      - name: Tests on a full drive, and on one that does not answer
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          scripts/test-full-disk.sh
+          scripts/test-hung-drive.sh
+
+  oldest-rust:
+    name: Oldest Rust it is meant for
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          v=$(sed -n 's/^rust-version = "\(.*\)"/\1/p' Cargo.toml)
+          rustup toolchain install "$v" --profile minimal
+          cargo "+$v" check --locked --all-targets
+
+  scripts:
+    name: Scripts and workflows
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: shellcheck -x -P SCRIPTDIR scripts/*.sh run.sh

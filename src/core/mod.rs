@@ -1,0 +1,41 @@
+//! Everything that touches the system. No UI code lives here, so all of it can
+//! be tested and benchmarked without opening a window.
+
+pub mod actions;
+pub mod apps;
+pub mod archive;
+mod aside;
+pub mod bookmarks;
+pub mod config;
+pub mod custom_icon;
+pub mod dates;
+pub mod desktop;
+pub mod drives;
+pub mod files;
+pub mod fmt;
+pub mod icontheme;
+pub mod identity;
+pub mod jobs;
+pub mod kinds;
+pub mod listing;
+pub mod log;
+pub mod media;
+pub mod newfile;
+pub mod ops;
+pub mod pages;
+pub mod perms;
+pub mod places;
+pub mod proc;
+mod reach;
+pub mod rename;
+pub mod scan;
+pub mod search;
+pub mod sync;
+pub mod textfile;
+pub mod themes;
+pub mod thumbs;
+pub mod tint;
+pub mod trash;
+pub mod unfinished;
+pub mod users;
+pub mod watch;

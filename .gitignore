@@ -1,0 +1,8 @@
+/target/
+/dist/
+/packaging/arch/PKGBUILD
+/.flatpak-builder/
+*.profraw
+*.swp
+.idea/
+.vscode/

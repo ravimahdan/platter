@@ -1,0 +1,22 @@
+name: An idea
+description: Something Platter should be able to do
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: "[ROADMAP.md](../blob/main/ROADMAP.md) lists what is planned, and what was decided against."
+  - type: textarea
+    id: goal
+    attributes:
+      label: What do you want to get done?
+      description: The task, rather than the button.
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: How do you do it today?
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could it work?

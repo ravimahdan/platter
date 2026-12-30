@@ -1,0 +1,50 @@
+# Maintainer: The Platter contributors
+# Made from PKGBUILD.in by scripts/make-pkgbuild.sh. For the AUR it needs the
+# address of a released archive; without one it takes the archive beside it.
+pkgname=platter
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc='Fast, drive-first file manager'
+arch=(x86_64 aarch64)
+url='@URL@'
+license=('@LICENSE@')
+depends=(gcc-libs glibc libglvnd libx11 libxcursor libxi libxkbcommon libxkbcommon-x11 wayland hicolor-icon-theme)
+makedepends=(cargo python)
+optdepends=('udisks2: mount, unmount and eject drives'
+            'xdg-utils: open files with the usual app'
+            'glib2: choose the usual app, icons of folders'
+            'poppler: pages of PDF files'
+            'ffmpeg: play video and sound in the quick look'
+            'ffmpegthumbnailer: thumbnails of videos'
+            'libreoffice-fresh: pages of office documents')
+source=("@SOURCE@")
+sha256sums=('@SHA256@')
+# The release profile strips the program already; the C parts do not work with
+# the flags for link-time optimisation that makepkg adds.
+options=(!lto !debug)
+
+prepare() {
+    cd "$pkgname-$pkgver"
+    export CARGO_HOME="$srcdir/cargo"
+    cargo fetch --locked --target "$(rustc --print host-tuple)"
+}
+
+build() {
+    cd "$pkgname-$pkgver"
+    export CARGO_HOME="$srcdir/cargo"
+    cargo build --release --frozen
+}
+
+check() {
+    cd "$pkgname-$pkgver"
+    export CARGO_HOME="$srcdir/cargo"
+    cargo test --frozen --lib
+}
+
+package() {
+    cd "$pkgname-$pkgver"
+    export CARGO_HOME="$srcdir/cargo"
+    scripts/stage.sh --system "$pkgdir"
+    install -d "$pkgdir/usr/share/licenses/$pkgname"
+    ln -s ../../doc/platter/THIRD-PARTY-LICENSES.txt "$pkgdir/usr/share/licenses/$pkgname/"
+}

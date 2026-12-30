@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>@ID@</id>
+  <name>Platter</name>
+  <summary>See your drives and manage your files</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <!-- project_license follows as soon as the owner has chosen one. -->@LICENSE@
+  <developer id="@DEVELOPER@">
+    <name>The Platter contributors</name>
+  </developer>
+  <description>
+    <p>
+      Platter is a fast file manager. It opens on your drives and shows how
+      full each one is, and what is using the space on it.
+    </p>
+    <ul>
+      <li>Every drive with its size, used and free space, to mount, unmount and eject</li>
+      <li>List, icons with thumbnails, and columns; tabs and two folders side by side</li>
+      <li>A quick look at documents, pictures, video, sound, text and archives with the space bar</li>
+      <li>Copying and moving that can be paused and stopped, asks before it replaces anything, and can be undone</li>
+      <li>Makes and unpacks archives, also with a password</li>
+      <li>Follows the colours, icons and bookmarks of your desktop</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">@ID@.desktop</launchable>
+  <icon type="stock">@ID@</icon>
+  <categories>
+    <category>System</category>
+    <category>FileManager</category>
+  </categories>
+  <provides>
+    <binary>platter</binary>
+    <mediatype>inode/directory</mediatype>
+  </provides>
+  <supports>
+    <control>keyboard</control>
+    <control>pointing</control>
+  </supports>
+  <requires>
+    <display_length compare="ge">480</display_length>
+  </requires>
+  @LINKS@
+  <branding>
+    <color type="primary" scheme_preference="light">#d7e7fb</color>
+    <color type="primary" scheme_preference="dark">#16406f</color>
+  </branding>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="@VERSION@" date="@DATE@">
+      <description>
+        <p>First version to try out.</p>
+      </description>
+    </release>
+  </releases>
+</component>

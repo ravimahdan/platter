@@ -1,0 +1,28 @@
+# What the packaging scripts share. Not to be run by itself.
+# shellcheck shell=sh disable=SC2034 # used by the scripts that read this
+root=$(cd "$(dirname "$0")/.." && pwd)
+field() { sed -n "s/^$1 = \"\(.*\)\"\$/\1/p" "$root/Cargo.toml" | head -n 1; }
+version=$(field version)
+license=$(field license)
+repository=$(field repository)
+id=$(tr -d '[:space:]' < "$root/packaging/app-id")
+arch=${ARCH:-$(uname -m)}
+dist=${DIST:-$root/dist}
+case $dist in /*) ;; *) dist=$PWD/$dist ;; esac
+binary=${BINARY:-$root/target/release/platter}
+case $binary in /*) ;; *) binary=$PWD/$binary ;; esac
+export BINARY="$binary" DIST="$dist"
+# The day of the release, or today as long as there is none.
+day=$(sed -n "s/^## \[$version\] - \([0-9-]*\)\$/\1/p" "$root/CHANGELOG.md" 2>/dev/null | head -n 1)
+day=${day:-$(date -u +%F)}
+SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(date -u -d "$day" +%s)}
+export SOURCE_DATE_EPOCH
+umask 022
+
+die() { echo "$(basename "$0"): $*" >&2; exit 1; }
+# The glibc that a program needs at least, from the versions named in it, and the
+# one that the documents promise. `newest` gives back the higher of two.
+glibc_of() { LC_ALL=C grep -ao 'GLIBC_2\.[0-9.]*[0-9]' "$1" | cut -d_ -f2 | LC_ALL=C sort -Vu | tail -n 1; }
+newest() { printf '%s\n' "$@" | LC_ALL=C sort -V | tail -n 1; }
+promised=$(tr -d '[:space:]' < "$root/packaging/glibc")
+need() { for p; do command -v "$p" >/dev/null || die "$p is needed"; done; }
