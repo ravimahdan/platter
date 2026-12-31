@@ -2,7 +2,7 @@
 
 > **0.1.0-rc.1 is a test version, before 0.1.0.** It is not approved for daily use: try it only on files that you have a second copy of. If you have a Platter with the number 0.1.0 from before, remove it first; your system takes that one for the newer of the two. [Which packages are which](docs/RELEASE_READINESS.md#packages)
 
-Download the file for your system and `SHA256SUMS` from the Releases page of this repository. Then check that it arrived intact:
+Nothing has to be built. Download the file for your system and `SHA256SUMS` from the [Releases page](https://github.com/ravimahdan/platter/releases). Then check that it arrived intact:
 
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS

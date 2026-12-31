@@ -33,7 +33,7 @@ cargo build --profile quick    # target/quick/platter, for trying things out
 | `make rpm` | `.rpm` | `rpmbuild` |
 | `make tar` | `.tar.gz` | nothing more |
 | `make appimage` | AppImage | `mksquashfs`, and the network the first time |
-| `make flatpak` | Flatpak bundle | `flatpak` |
+| `make flatpak` | Flatpak bundle | `flatpak`, and `librsvg2-common` for the icon, which desktops have |
 | `make source` | the source as `.tar.gz`, and a `PKGBUILD` | nothing more |
 | `make package` | all but the Flatpak, and `SHA256SUMS` | the ones above |
 

@@ -26,7 +26,8 @@ jobs:
           persist-credentials: false
       - run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends rpm squashfs-tools lintian desktop-file-utils appstream flatpak
+          sudo apt-get install -y -qq --no-install-recommends rpm squashfs-tools lintian desktop-file-utils appstream flatpak librsvg2-common
+          # Without librsvg2-common, Flatpak cannot read the icon, which is an SVG.
           # Flatpak looks at the icons in a sandbox, which Ubuntu does not let everybody make.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       # In a container with an old glibc, so that it runs on old systems too.

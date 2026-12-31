@@ -59,16 +59,19 @@ By default Platter looks like your desktop. It also has light and dark colours, 
 
 None of this replaces a backup. [How it is tested, and what it cannot promise](docs/DATA_SAFETY_REPORT.md)
 
-## Install
+## Download and install
 
-Packages for Debian, Ubuntu, Linux Mint, Fedora, openSUSE and others, an AppImage and a `.tar.gz` are described in **[INSTALL.md](INSTALL.md)**, with upgrading and uninstalling. No package has been published yet; until then, build it yourself:
+Nothing has to be built. Download the file for your system, and run the command in the folder it is in:
 
-```sh
-cargo build --release
-./target/release/platter
-```
+| System | Download | Then |
+|---|---|---|
+| Ubuntu, Linux Mint, Debian, Pop!_OS, Zorin OS | [`platter_0.1.0-rc.1_amd64.deb`](https://github.com/ravimahdan/platter/releases/download/v0.1.0-rc.1/platter_0.1.0-rc.1_amd64.deb) | `sudo apt install ./platter_0.1.0-rc.1_amd64.deb` |
+| Fedora, Rocky Linux, AlmaLinux | [`platter-0.1.0-rc.1-1.x86_64.rpm`](https://github.com/ravimahdan/platter/releases/download/v0.1.0-rc.1/platter-0.1.0-rc.1-1.x86_64.rpm) | `sudo dnf install ./platter-0.1.0-rc.1-1.x86_64.rpm` |
+| Any other, without installing | [`Platter-0.1.0-rc.1-x86_64.AppImage`](https://github.com/ravimahdan/platter/releases/download/v0.1.0-rc.1/Platter-0.1.0-rc.1-x86_64.AppImage) | `chmod +x Platter-0.1.0-rc.1-x86_64.AppImage`, then open it |
 
-That needs Rust 1.95 or later and a C compiler. [BUILDING.md](BUILDING.md) has the details.
+After that, Platter is in the applications menu. Only the AppImage does not add itself there.
+
+**[All files](https://github.com/ravimahdan/platter/releases)**, also for computers with ARM. **[INSTALL.md](INSTALL.md)** has openSUSE, Arch and the others, and how to check a download, upgrade and uninstall. If you would rather build it yourself: [BUILDING.md](BUILDING.md).
 
 ### System requirements
 

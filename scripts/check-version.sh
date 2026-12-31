@@ -14,9 +14,15 @@ locked=$(awk '/^name = "platter"$/ { getline; gsub(/version = |"/, ""); print }'
 # the name of a test version, platter-0.1.0-rc.1.tar.gz, and that would do.
 names=$(echo "$version" | sed 's/\./\\./g')
 names="^[Pp]latter[-_]$names(_[a-z0-9]+\\.deb|-1\\.[a-z0-9_]+\\.rpm|(-linux)?-(x86_64|aarch64)(\\.[A-Za-z.]+)?|\\.tar\\.gz)?\$"
-# shellcheck disable=SC2013 # these names have no spaces
-for f in $(grep -Eo '[Pp]latter[-_][0-9][0-9A-Za-z._~-]*' "$root/INSTALL.md" | sort -u); do
-    echo "$f" | grep -Eq "$names" || say "INSTALL.md names $f, but the version is $version"
+for doc in INSTALL.md README.md; do
+    # shellcheck disable=SC2013 # these names have no spaces
+    for f in $(grep -Eo '[Pp]latter[-_][0-9][0-9A-Za-z._~-]*' "$root/$doc" | sort -u); do
+        echo "$f" | grep -Eq "$names" || say "$doc names $f, but the version is $version"
+    done
+    # shellcheck disable=SC2013
+    for f in $(grep -Eo 'releases/download/[^/]*' "$root/$doc" | sort -u); do
+        [ "$f" = "releases/download/v$version" ] || say "$doc leads to $f, but the version is $version"
+    done
 done
 [ "$(grep -c "$id" "$root/INSTALL.md")" -gt 0 ] || say "INSTALL.md does not name the application ID $id"
 if [ $# -gt 0 ]; then

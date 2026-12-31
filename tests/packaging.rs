@@ -259,6 +259,8 @@ fn a_test_version_comes_before_the_real_one() {
     change(version(), &test);
     refused(p.run("check-version.sh", &[]), "INSTALL.md names");
     p.write("INSTALL.md", &p.read("INSTALL.md").replace(version(), &test));
+    refused(p.run("check-version.sh", &[]), "README.md leads to");
+    p.write("README.md", &p.read("README.md").replace(version(), &test));
     p.write("CHANGELOG.md", &format!("# Changelog\n\n## [{test}] - 2026-01-02\n\n- First\n"));
     good(p.run("check-version.sh", &[&format!("v{test}")]));
 
@@ -290,6 +292,8 @@ fn a_test_version_comes_before_the_real_one() {
     change(&test, real);
     refused(p.run("check-version.sh", &[]), "INSTALL.md names");
     p.write("INSTALL.md", &p.read("INSTALL.md").replace(&test, real));
+    refused(p.run("check-version.sh", &[]), "README.md names");
+    p.write("README.md", &p.read("README.md").replace(&test, real));
     good(p.run("check-version.sh", &[]));
     good(p.run("stage.sh", &[p.at("staged").to_str().unwrap()]));
     let about = p.read(&format!("staged/usr/share/metainfo/{id}.metainfo.xml"));
