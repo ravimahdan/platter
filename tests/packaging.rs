@@ -244,6 +244,58 @@ fn only_packages_for_the_system_bring_the_question_for_root() {
     assert!(line.starts_with("-rw-r--r-- root/root "), "{line}");
 }
 
+/// Debian took 0.1.0-rc.1 for something later than 0.1.0, so nobody who tried the
+/// test version would have been offered the real one. rpm and Arch refuse the hyphen.
+#[test]
+fn a_test_version_comes_before_the_real_one() {
+    let real = version().split('-').next().unwrap();
+    let test = format!("{real}-rc.7");
+    let p = Project::decided();
+    let change = |from: &str, to: &str| {
+        p.change("Cargo.toml", &format!("\nversion = \"{from}\""), &format!("\nversion = \"{to}\""));
+        let (old, new) = (format!("\"platter\"\nversion = \"{from}\""), format!("\"platter\"\nversion = \"{to}\""));
+        p.change("Cargo.lock", &old, &new);
+    };
+    change(version(), &test);
+    refused(p.run("check-version.sh", &[]), "INSTALL.md names");
+    p.write("INSTALL.md", &p.read("INSTALL.md").replace(version(), &test));
+    p.write("CHANGELOG.md", &format!("# Changelog\n\n## [{test}] - 2026-01-02\n\n- First\n"));
+    good(p.run("check-version.sh", &[&format!("v{test}")]));
+
+    // In the packages it is written as each system wants it, in the names of the
+    // files as in the tag.
+    good(p.run("make-pkgbuild.sh", &[]));
+    let arch = p.read("dist/arch/PKGBUILD");
+    assert!(arch.contains(&format!("\npkgver={real}rc.7\n")), "{arch}");
+    assert!(arch.contains(&format!("\n_folder=platter-{test}\n")), "{arch}");
+    assert!(!arch.contains("@PLAIN@") && !arch.contains("@VERSION@"), "{arch}");
+    assert!(arch.contains(&format!("(\"platter-{test}.tar.gz\")")), "{arch}");
+    good(p.run("stage.sh", &[p.at("staged").to_str().unwrap()]));
+    let id = p.read("packaging/app-id").trim().to_string();
+    let about = p.read(&format!("staged/usr/share/metainfo/{id}.metainfo.xml"));
+    assert!(about.contains(&format!("<release version=\"{real}~rc.7\" type=\"development\" ")), "{about}");
+    if have("dpkg-deb") {
+        good(p.run("package-deb.sh", &[]));
+        let deb = fs::read_dir(p.at("dist")).unwrap().map(|e| e.unwrap().path());
+        let deb = deb.into_iter().find(|f| f.extension().is_some_and(|e| e == "deb")).unwrap();
+        assert!(deb.file_name().unwrap().to_str().unwrap().starts_with(&format!("platter_{test}_")), "{deb:?}");
+        let o = Command::new("dpkg-deb").arg("-f").arg(deb).arg("Version").output().unwrap();
+        let inside = String::from_utf8(o.stdout).unwrap();
+        assert_eq!(inside.trim(), format!("{real}~rc.7"));
+        let older = Command::new("dpkg").args(["--compare-versions", inside.trim(), "lt", real]).status().unwrap();
+        assert!(older.success(), "the real one has to be the later one");
+    }
+
+    // Back to the real one, with the names in INSTALL.md forgotten.
+    change(&test, real);
+    refused(p.run("check-version.sh", &[]), "INSTALL.md names");
+    p.write("INSTALL.md", &p.read("INSTALL.md").replace(&test, real));
+    good(p.run("check-version.sh", &[]));
+    good(p.run("stage.sh", &[p.at("staged").to_str().unwrap()]));
+    let about = p.read(&format!("staged/usr/share/metainfo/{id}.metainfo.xml"));
+    assert!(about.contains(&format!("<release version=\"{real}\" type=\"stable\" ")), "{about}");
+}
+
 /// B22: the package promised glibc 2.28 for a program that needed 2.39.
 #[test]
 fn the_deb_asks_for_the_glibc_that_the_program_needs() {

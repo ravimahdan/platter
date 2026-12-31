@@ -12,7 +12,7 @@
 
 Platter shows every drive with its size, used and free space, and what is taking up the room. It is written in Rust, draws on the graphics card, and stays quick in folders with 100,000 files.
 
-> **Status: version 0.1.0, not approved for release.** Two independent checks found ways to lose files, the second one also in the corrected program. Those have been corrected too, but nobody else has checked that yet, and a small risk is known to remain. Until then, use it only on files that you have a second copy of. More is in [Is it ready to be released?](docs/RELEASE_READINESS.md) and [Known issues](docs/KNOWN_ISSUES.md).
+> **Status: 0.1.0-rc.1, a test version. 0.1.0 is not approved for release yet.** Two independent checks found ways to lose files, the second one also in the corrected program. Those have been corrected too, but nobody else has checked that yet, and a small risk is known to remain. Until then, use it only on files that you have a second copy of. More is in [Is it ready to be released?](docs/RELEASE_READINESS.md) and [Known issues](docs/KNOWN_ISSUES.md).
 
 | | |
 |---|---|

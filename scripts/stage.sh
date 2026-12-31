@@ -28,6 +28,9 @@ links=
 [ -z "$repository" ] || links="<url type=\"homepage\">$repository</url>\\n  <url type=\"bugtracker\">$repository/issues</url>\\n  <url type=\"vcs-browser\">$repository</url>"
 own=
 [ -z "$license" ] || own="<project_license>$license</project_license>"
+# Shops of programs show a test version only to those who ask for them.
+kind=stable
+[ -z "$early" ] || kind=development
 fill() {
     sed -e "s|@ID@|$id|g" -e "s|@VERSION@|$version|g" -e "s|@DATE@|$day|g" -e "s|@DEVELOPER@|${id%.*}|g" \
         -e "s|@LINKS@|$links|" -e "s|@LICENSE@|$own|" "$1"
@@ -36,7 +39,8 @@ put() { mkdir -p "$(dirname "$2")"; cat > "$2"; chmod "$1" "$2"; }
 
 put 755 "$to/bin/platter" < "$binary"
 fill "$root/packaging/linux/platter.desktop.in" | put 644 "$to/share/applications/$id.desktop"
-fill "$root/packaging/linux/platter.metainfo.xml.in" | put 644 "$to/share/metainfo/$id.metainfo.xml"
+fill "$root/packaging/linux/platter.metainfo.xml.in" | sed -e "s|@TILDE@|$tilde|" -e "s|@KIND@|$kind|" |
+    put 644 "$to/share/metainfo/$id.metainfo.xml"
 fill "$root/packaging/linux/platter.1.in" | gzip -9n | put 644 "$to/share/man/man1/platter.1.gz"
 put 644 "$to/share/icons/hicolor/scalable/apps/$id.svg" < "$root/assets/platter.svg"
 [ -z "$system" ] ||

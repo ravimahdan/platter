@@ -72,4 +72,8 @@ jobs:
       - name: Draft
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$TAG" --draft --verify-tag --title "Platter ${TAG#v}" --notes-file notes.md dist/*
+        # One with a hyphen, such as v0.1.0-rc.1, is a test version. It is marked as
+        # one, and GitHub does not offer it as the latest.
+        run: |
+          case $TAG in *-*) early=--prerelease ;; *) early= ;; esac
+          gh release create "$TAG" --draft ${early:+"$early"} --verify-tag --title "Platter ${TAG#v}" --notes-file notes.md dist/*

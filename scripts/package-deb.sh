@@ -32,7 +32,7 @@ doc=$t/p/usr/share/doc/platter
     echo " /usr/share/doc/platter/Inter-LICENSE.txt."
 } > "$doc/copyright"
 printf 'platter (%s) stable; urgency=medium\n\n  * See CHANGELOG.md of this version.\n\n -- %s  %s\n' \
-    "$version" "$(cat "$root/packaging/deb/maintainer")" "$(LC_ALL=C date -u -R -d "@$SOURCE_DATE_EPOCH")" |
+    "$tilde" "$(cat "$root/packaging/deb/maintainer")" "$(LC_ALL=C date -u -R -d "@$SOURCE_DATE_EPOCH")" |
     gzip -9n > "$doc/changelog.gz"
 gzip -9n "$doc/THIRD-PARTY-LICENSES.txt"
 rm -f "$doc/LICENSE" "$doc/CHANGELOG.md" # there under the names that Debian wants
@@ -46,7 +46,7 @@ glibc=$(newest "$glibc" "$promised")
 # the program, so they are written down here.
 cat > "$t/p/DEBIAN/control" <<C
 Package: platter
-Version: $version
+Version: $tilde
 Section: utils
 Priority: optional
 Architecture: $a

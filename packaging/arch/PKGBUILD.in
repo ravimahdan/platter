@@ -2,7 +2,10 @@
 # Made from PKGBUILD.in by scripts/make-pkgbuild.sh. For the AUR it needs the
 # address of a released archive; without one it takes the archive beside it.
 pkgname=platter
-pkgver=@VERSION@
+pkgver=@PLAIN@
+# The name of the folder in the archive. A test version has a hyphen in it, which
+# Arch does not take in pkgver.
+_folder=platter-@VERSION@
 pkgrel=1
 pkgdesc='Fast, drive-first file manager'
 arch=(x86_64 aarch64)
@@ -25,25 +28,25 @@ sha256sums=('@SHA256@')
 options=(!lto !debug)
 
 prepare() {
-    cd "$pkgname-$pkgver"
+    cd "$_folder"
     export CARGO_HOME="$srcdir/cargo"
     cargo fetch --locked --target "$(rustc --print host-tuple)"
 }
 
 build() {
-    cd "$pkgname-$pkgver"
+    cd "$_folder"
     export CARGO_HOME="$srcdir/cargo"
     cargo build --release --frozen
 }
 
 check() {
-    cd "$pkgname-$pkgver"
+    cd "$_folder"
     export CARGO_HOME="$srcdir/cargo"
     cargo test --frozen --lib
 }
 
 package() {
-    cd "$pkgname-$pkgver"
+    cd "$_folder"
     export CARGO_HOME="$srcdir/cargo"
     scripts/stage.sh --system "$pkgdir"
     install -d "$pkgdir/usr/share/licenses/$pkgname"

@@ -22,10 +22,20 @@ The owner has decided these on 30 December 2026, and they are in place. Only the
 2. **Version.** Change it in `Cargo.toml` only, run `cargo check` so that `Cargo.lock` follows, and change the names of files in `INSTALL.md`. `make version` says what was forgotten.
    * Third number: only faults fixed. Second: something new. First: something works differently or is gone.
 3. **Changelog.** Turn `## [Unreleased]` into `## [X.Y.Z] - YEAR-MONTH-DAY`, and add an empty `## [Unreleased]` above. The packages take their date from this line. Put two or three sentences about it into `packaging/linux/platter.metainfo.xml.in`.
-4. **Tag.** `git tag -s vX.Y.Z -m "Platter X.Y.Z"` and push the tag.
+4. **Tag.** `git tag -s vX.Y.Z -m "Platter X.Y.Z"` and push the tag. Without a key for signing, `-a` instead of `-s`.
 5. **Wait** for the workflow "Release". It checks the version, runs all tests, makes the packages in a container with an old glibc, installs each one in fresh containers, and makes a **draft** with packages, checksums and the list of libraries (SBOM).
 6. **Look at the draft.** Download one package, compare the checksum, install it, use it.
 7. **Publish** it.
+
+## Test versions
+
+A version such as `0.1.0-rc.1` is for people who want to try the next one early. The steps are the same, with these differences:
+
+* In the packages it is written as `0.1.0~rc.1` (Arch: `0.1.0rc.1`), so that every system takes 0.1.0 for the newer one. The names of the files keep the hyphen, because GitHub changes a `~` in them. The scripts do both.
+* The workflow marks the draft as a pre-release, so GitHub does not offer it as the latest version. Leave it so.
+* The next one is `rc.2`. For the real version, take the ending away.
+
+As long as the repository is private, only people you have invited can see a release and download from it, even after it has been published.
 
 ## If something is wrong afterwards
 

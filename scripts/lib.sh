@@ -3,6 +3,13 @@
 root=$(cd "$(dirname "$0")/.." && pwd)
 field() { sed -n "s/^$1 = \"\(.*\)\"\$/\1/p" "$root/Cargo.toml" | head -n 1; }
 version=$(field version)
+# A test version such as 0.1.0-rc.1 comes before 0.1.0. Debian would take it for a
+# later one, and rpm refuses the hyphen; both know "~" as "before". Arch wants the
+# letters without anything in front. This is for what is written in the packages.
+# The names of the files keep the hyphen: GitHub changes a "~" in them.
+case $version in *-*) early=yes ;; *) early= ;; esac
+tilde=$(echo "$version" | sed 's/-/~/')
+plain=$(echo "$version" | sed 's/-//')
 license=$(field license)
 repository=$(field repository)
 id=$(tr -d '[:space:]' < "$root/packaging/app-id")

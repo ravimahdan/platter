@@ -1,6 +1,6 @@
 # Is it ready to be released?
 
-**NO, NOT YET.** State: version 0.1.0, 31 December 2026.
+**NO, NOT YET.** State: 31 December 2026. 0.1.0-rc.1 is a test version for those who check it and try it out. It is not the release that this page is about.
 
 This page has been wrong twice. It said "ready for beta testing", and then an independent check found 25 faults (B01 to B25), 11 of which could destroy files. It said that all but one had been corrected, and then a second check found 15 more (N01 to N15) in the corrected program, 7 of which could destroy files. 13 of these have been corrected, each with a test that fails on the old program. The other two were N05, of which a small part is left, and N11, the decisions of the owner, which have been made. Two things are missing:
 
@@ -46,7 +46,7 @@ After these, a beta makes sense, and not more: nearly everything was tested by m
 
 ## Packages
 
-Packages with the number 0.1.0 that were made before the release, by hand or for a check, must not be published or passed on. Older ones have faults that can lose files.
+Packages with the number 0.1.0 that were made before the release, by hand or for a check, must not be published or passed on. Older ones have faults that can lose files. A system takes them for newer than the test version 0.1.0-rc.1, so remove them before you install that.
 
 The ones to publish are made by GitHub from the tag, as [RELEASING.md](RELEASING.md) says. For the independent check, the workflow "Packages" can be started by hand; it publishes nothing.
 
@@ -70,5 +70,5 @@ On 30 December 2026, by the owner:
 1. Have it checked by somebody else, and correct what they find.
 2. Go through [MANUAL_TESTING.md](MANUAL_TESTING.md).
 3. Push, and wait until the workflow "CI" has passed on GitHub.
-4. Date the part in [CHANGELOG.md](../CHANGELOG.md), tag `v0.1.0`, push the tag. The workflow makes a **draft**.
-5. Try a package from the draft, mark it as a pre-release, publish.
+4. Set the version to 0.1.0, date the part in [CHANGELOG.md](../CHANGELOG.md), tag `v0.1.0`, push the tag. The workflow makes a **draft**.
+5. Try a package from the draft, publish.
