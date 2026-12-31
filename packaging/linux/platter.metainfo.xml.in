@@ -48,7 +48,7 @@
   <releases>
     <release version="@TILDE@" type="@KIND@" date="@DATE@">
       <description>
-        <p>First version to try out.</p>
+        <p>Second version to try out, before 0.1.0. The sidebar has the files you used last, under "Recent". A window that was maximised when it was closed is maximised again the next time.</p>
       </description>
     </release>
   </releases>

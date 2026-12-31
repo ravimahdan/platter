@@ -4,6 +4,10 @@ What changed for users. The format follows [Keep a Changelog](https://keepachang
 
 ## [Unreleased]
 
+## [0.1.0-rc.2] - 2027-01-01
+
+The second test version, before 0.1.0. As with the first one, **try it only on files that you have a second copy of**: see "What can still cost a file" in `docs/KNOWN_ISSUES.md`.
+
 ### Added
 
 - "Recent" in the sidebar: the files you used last, here and in other programs, with the folder each one is in. Files that you open in Platter are added to the list of the desktop, unless its privacy settings say not to remember them

@@ -25,7 +25,11 @@ On 1 January 2027 "Recent" was added to the sidebar, its icon and that of the Tr
 | A drive that hangs, a full drive, random use for 30 seconds, 10,000 files | passed. The first one had found a fault: one recent file on a drive that does not answer kept the whole list empty. Its test, `hung::recent_files_on_it`, failed before the correction |
 | The program itself on a virtual X11 screen | opens a file and notes it; GTK reads that, and what GTK adds shows up by itself; the list is there after a restart |
 | The size of the window, under the window managers muffin and metacity (X11, zoom 1.3) | the same after closing and starting again: resized, maximised, and made smaller again after that |
-| Six file systems, servers, Wayland, packages, coverage, `cargo deny` | not run again: the work on files, the clipboard, dragging and the packaging have not changed. That a maximised window is remembered has not been tried on Wayland |
+| Six file systems, the pulled and the slow stick, power cuts | passed |
+| Wayland, `scripts/test-wayland.sh`, on Ubuntu 24.04 | all 30 passed, twice. Before that, one had failed on GNOME, "dragged in from another program", while four virtual machines were running; alone it passed every time. That a maximised window is remembered has not been tried on Wayland |
+| Servers | passed three times. Before that, it had failed once: the Windows share answered "not supported". Why is not known. This part of the program is the same as in 0.1.0-rc.1 |
+| `clippy`, `rustfmt`, `cargo doc`, `shellcheck` | no warnings |
+| Packages, coverage, `cargo deny` | not run on this computer. GitHub makes and tries the packages, and runs `cargo deny`, for every version |
 
 ## Result
 
