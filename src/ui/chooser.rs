@@ -243,6 +243,9 @@ impl App {
                 // Never into the folder shown before.
                 w.go(p);
                 w.then = true;
+            } else if now && w.folders.is_none() {
+                // It is still being read. Pressing the key again is not needed.
+                w.then = true;
             } else if ready && (now || w.then) {
                 let (items, to) = (std::mem::take(&mut w.items), w.path.clone());
                 out = (

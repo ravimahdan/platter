@@ -56,7 +56,7 @@ impl App {
     fn job_done(&mut self, id: u64) {
         let Some((i, mut o)) = self.jobs.finish(id) else { return };
         let job = &self.jobs.all()[i];
-        let (title, done, after) = (job.title.clone(), job.done.clone(), job.after);
+        let (title, done, after, asked) = (job.title.clone(), job.done.clone(), job.after, job.asked);
         let (took, again) = job.end.as_ref().map_or((0.0, false), |e| (e.took, e.again.is_some()));
         let delete = job.end.as_ref().and_then(|e| e.again.as_ref()).map_or(Vec::new(), |op| op.trashes().to_vec());
         self.after_cut(id, &o);
@@ -100,7 +100,8 @@ impl App {
         }
         if let Loc::Folder(here) = &self.tab().loc {
             let mine: Vec<PathBuf> = o.results.into_iter().filter(|p| p.parent() == Some(here)).collect();
-            if !mine.is_empty() {
+            // What has been chosen since then is what the next key is meant for.
+            if !mine.is_empty() && self.tab().chosen.is_none_or(|c| c < asked) {
                 self.tab_mut().want = mine;
             }
         }

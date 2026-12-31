@@ -80,6 +80,8 @@ pub struct Tab {
     pub lines: Option<(f32, usize)>,
     /// Select these as soon as they are listed.
     pub want: Vec<PathBuf>,
+    /// When something was last chosen in this place by hand.
+    pub chosen: Option<Instant>,
     /// Has just been made: ask for its name as soon as it is listed.
     pub unnamed: Option<PathBuf>,
     pub reveal: bool,
@@ -108,12 +110,20 @@ impl Tab {
             scroll: 0.0,
             lines: None,
             want: Vec::new(),
+            chosen: None,
             unnamed: None,
             reveal: false,
             rename: None,
             stale_rows: false,
             search: None,
         }
+    }
+
+    /// Something is chosen by hand. What was still to be selected must not take its
+    /// place, or the next key would be for another file than the one clicked on.
+    pub fn by_hand(&mut self) {
+        self.want.clear();
+        self.chosen = Some(Instant::now());
     }
 
     /// Select nothing.
@@ -125,6 +135,7 @@ impl Tab {
 
     /// Select one item and nothing else.
     pub fn select_only(&mut self, i: u32) {
+        self.by_hand();
         self.selected.clear();
         self.selected.insert(i);
         self.cursor = Some(i);
@@ -133,6 +144,7 @@ impl Tab {
 
     /// Select an item, or no longer.
     pub fn toggle(&mut self, i: u32) {
+        self.by_hand();
         if !self.selected.remove(&i) {
             self.selected.insert(i);
         }
@@ -149,6 +161,7 @@ impl Tab {
     pub fn extend_to(&mut self, i: u32) {
         let from = self.anchor.and_then(|a| self.row_of(a)).unwrap_or(0);
         let Some(to) = self.row_of(i) else { return };
+        self.by_hand();
         let (a, b) = (from.min(to), from.max(to));
         self.selected = self.rows[a..=b].iter().copied().collect();
         self.cursor = Some(i);
@@ -269,5 +282,10 @@ mod tests {
         t.replace_listing(listing(&["a", "late"]));
         assert_eq!(t.cursor, Some(1));
         assert!(t.reveal && t.want.is_empty());
+        // Not if something else has been chosen before they appear.
+        t.want = vec!["/d/later".into()];
+        t.select_only(0);
+        t.replace_listing(listing(&["a", "late", "later"]));
+        assert_eq!((t.cursor, t.selected.len()), (Some(0), 1));
     }
 }

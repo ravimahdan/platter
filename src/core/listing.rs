@@ -151,6 +151,14 @@ impl Listing {
         self.dirs[e.dir as usize].join(e.file_name())
     }
 
+    /// What an item is known by from one frame to the next: its path, in two parts.
+    /// Its number belongs to another item once the folder has been read again, and
+    /// a click at that moment would be for the wrong one.
+    pub fn key_of(&self, i: u32) -> (&Path, &OsStr) {
+        let e = &self.entries[i as usize];
+        (&self.dirs[e.dir as usize], e.file_name())
+    }
+
     /// How many opened folders this one is inside of.
     pub fn depth(&self, e: &Entry) -> usize {
         if !self.tree {

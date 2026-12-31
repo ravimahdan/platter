@@ -282,6 +282,7 @@ impl App {
                 self.tab_mut().filter.clear();
                 self.tab_mut().stale_rows = true;
             } else {
+                self.tab_mut().by_hand();
                 self.tab_mut().clear_selection();
             }
         }

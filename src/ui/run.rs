@@ -333,6 +333,7 @@ impl App {
             },
             Action::SelectAll => {
                 let tab = self.tab_mut();
+                tab.by_hand();
                 tab.selected = tab.rows.iter().copied().collect();
                 tab.cursor = tab.cursor.or(tab.rows.first().copied());
             }

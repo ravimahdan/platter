@@ -96,7 +96,7 @@ impl App {
         // not through the title bar and the round corner of the window.
         ui.add_space(12.0);
         let here = self.tab().loc.clone();
-        let r = self.side_line(ui, 0.0, "Overview", here == Loc::Overview, false);
+        let r = self.side_line(ui, "overview", 0.0, "Overview", here == Loc::Overview, false);
         self.side_glyph(ui, &r, ph::CHART_DONUT, here == Loc::Overview);
         self.side_events(ui, &r, Loc::Overview);
         r.context_menu(|ui| self.place_menu(ui, &Loc::Overview));
@@ -111,7 +111,7 @@ impl App {
             if self.side_head(ui, "places", "Places") {
                 for p in self.places.clone() {
                     let on = here.folder() == Some(&p.path);
-                    let r = self.side_line(ui, 0.0, &p.name, on, false);
+                    let r = self.side_line(ui, ("place", &p.path), 0.0, &p.name, on, false);
                     self.side_place(ui, &r, Some(p.kind), ph::FOLDER, on, 1.0);
                     let tip = p.path.display().to_string();
                     let to = Loc::Folder(p.path);
@@ -120,7 +120,7 @@ impl App {
                     beside(&r, tip);
                 }
                 let on = here == Loc::Trash;
-                let r = self.side_line(ui, 0.0, "Trash", on, false);
+                let r = self.side_line(ui, "trash", 0.0, "Trash", on, false);
                 self.side_trash(ui, &r, on);
                 self.side_events(ui, &r, Loc::Trash);
                 r.context_menu(|ui| self.place_menu(ui, &Loc::Trash));
@@ -203,9 +203,26 @@ impl App {
         }
     }
 
+    /// Room for a line that is known by what it stands for. By its place in the
+    /// sidebar, a click or files let go would be for the next line if one above it
+    /// came or went at that moment.
+    fn side_room(ui: &mut Ui, key: impl egui::AsIdSalt, height: f32, sense: Sense) -> (Rect, Response) {
+        let (_, r) = ui.allocate_space(vec2(ui.available_width(), height));
+        let resp = ui.interact(r, ui.scope_id().with(key), sense);
+        (r, resp)
+    }
+
     /// One line with a name. The picture is painted on top of it afterwards.
-    fn side_line(&mut self, ui: &mut Ui, indent: f32, name: &str, on: bool, pale: bool) -> Response {
-        let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 29.0), Sense::click_and_drag());
+    fn side_line(
+        &mut self,
+        ui: &mut Ui,
+        key: impl egui::AsIdSalt,
+        indent: f32,
+        name: &str,
+        on: bool,
+        pale: bool,
+    ) -> Response {
+        let (r, resp) = Self::side_room(ui, key, 29.0, Sense::click_and_drag());
         let r = r.shrink2(vec2(8.0, 0.0));
         self.side_back(ui, r, &resp, on);
         let t = self.t;
@@ -334,7 +351,7 @@ impl App {
         let seen = ui.is_rect_visible(Rect::from_min_size(ui.cursor().min, size));
         let show = on && self.tree.show;
         if seen || show {
-            let (full, resp) = ui.allocate_exact_size(size, Sense::click_and_drag());
+            let (full, resp) = Self::side_room(ui, ("tree", &path), size.y, Sense::click_and_drag());
             let r = full.shrink2(vec2(8.0, 0.0));
             self.side_back(ui, r, &resp, on);
             // Deep down the names would have no room left.
@@ -478,7 +495,9 @@ impl App {
         }
         for (k, l) in lines.iter().enumerate() {
             let on = l.path.is_some() && here.folder() == l.path.as_deref();
-            let r = self.side_line(ui, 0.0, &l.name, on, l.missing);
+            // The same place can have been kept twice.
+            let again = lines[..k].iter().filter(|o| o.uri == l.uri).count();
+            let r = self.side_line(ui, (title, &l.uri, again), 0.0, &l.name, on, l.missing);
             let kind = l.path.as_ref().and_then(|p| self.places.iter().find(|q| q.path == *p)).map(|p| p.kind);
             if l.path.is_none() {
                 self.side_glyph(ui, &r, ph::GLOBE, on);
@@ -645,7 +664,7 @@ impl App {
         let key = format!("dev {}", d.model);
         let open = !self.cfg.closed.contains(&key);
         let inside = volumes.iter().any(|v| current == Some(&v.dev));
-        let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 31.0), Sense::click());
+        let (r, resp) = Self::side_room(ui, ("drive", &d.id), 31.0, Sense::click());
         let r = r.shrink2(vec2(8.0, 0.0));
         // Folded away, the drive stands for everything on it.
         self.side_back(ui, r, &resp, inside && !open);
@@ -696,7 +715,7 @@ impl App {
                 self.side_volume(ui, d, v, current, Some(k + 1 == volumes.len()));
             }
             if volumes.is_empty() {
-                let r = self.side_line(ui, TREE + 8.0 - NAME, "Nothing to open", false, true);
+                let r = self.side_line(ui, ("nothing", &d.id), TREE + 8.0 - NAME, "Nothing to open", false, true);
                 self.branch(ui, r.rect.shrink2(vec2(8.0, 0.0)), r.rect.center().y, true);
                 beside(&r, "This drive has no volume that can be opened.");
             }
@@ -740,10 +759,8 @@ impl App {
             (_, Some(u)) => format!("{} free", fmt::bytes(u.free)),
             _ => String::new(),
         };
-        let (r, resp) = ui.allocate_exact_size(
-            vec2(ui.available_width(), if used.is_some() { 40.0 } else { 29.0 }),
-            Sense::click_and_drag(),
-        );
+        let height = if used.is_some() { 40.0 } else { 29.0 };
+        let (r, resp) = Self::side_room(ui, ("volume", &d.id, &v.dev), height, Sense::click_and_drag());
         let r = r.shrink2(vec2(8.0, 0.0));
         let y = r.min.y + if used.is_some() { 14.0 } else { 14.5 };
         let mut x = r.min.x + NAME;

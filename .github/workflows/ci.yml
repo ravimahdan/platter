@@ -35,6 +35,13 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     steps:
+      # The tests filled the drive of the x86_64 machine, and two of them failed for
+      # want of space. What it brings along for Android and .NET is not needed here.
+      - name: Make room
+        run: |
+          df -h /
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet
+          df -h /
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

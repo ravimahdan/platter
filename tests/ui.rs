@@ -545,6 +545,85 @@ fn takes_single_files_out_of_an_archive() {
     assert!(d.join("docs.zip").exists());
 }
 
+/// The new files are selected when a job has ended, but not if something else has
+/// been chosen since it began. The next key would be for the wrong file.
+#[test]
+fn what_was_chosen_meanwhile_stays_chosen() {
+    let t = setup();
+    let d = t.path();
+    put(&d.join("large.bin"), &"x".repeat(60 << 20));
+    put(&d.join("other.txt"), "o");
+    let chosen = |w: &mut Win, name: &str| {
+        w.write(" ");
+        w.until(name, |w| w.sees_part(&format!("{name}, ")));
+        w.key(NONE, Key::Escape);
+        w.until("the end of the look", |w| !w.sees("Close  (Space)"));
+    };
+    let mut w = Win::open(Some(d));
+    w.click("large.bin");
+    w.event(Event::Copy);
+    w.paste();
+    w.click("other.txt");
+    w.until("the copy", |w| w.sees("large_2.bin"));
+    w.idle();
+    w.steps(5);
+    chosen(&mut w, "other.txt");
+    // Without a click in between, it is the copy.
+    w.click("other.txt");
+    w.event(Event::Copy);
+    w.paste();
+    w.until("the other copy", |w| w.sees("other_2.txt"));
+    w.idle();
+    w.steps(5);
+    chosen(&mut w, "other_2.txt");
+    // A click on another file ends the typing of a name, and is about that file.
+    w.click("other.txt");
+    w.key(NONE, Key::F2);
+    w.write("new");
+    w.click("other_2.txt");
+    w.until("the new name", |w| w.sees("new.txt"));
+    w.steps(5);
+    chosen(&mut w, "other_2.txt");
+}
+
+/// A row was known by its number in the folder. If the folder was read again just
+/// when somebody clicked, the click was for the file that had the number by then.
+#[test]
+fn a_row_belongs_to_its_file_and_not_to_a_number() {
+    let t = setup();
+    let d = t.path();
+    for i in 0..8 {
+        put(&d.join(format!("m{i}.txt")), "m");
+    }
+    let mut w = Win::open(Some(d));
+    w.until("the list", |w| w.sees("m7.txt"));
+    for (n, view) in [Key::Num1, Key::Num2, Key::Num3, Key::Num4, Key::Num5].into_iter().enumerate() {
+        w.key(CTRL, view);
+        w.steps(5);
+        let rows = |w: &Win| -> Vec<_> {
+            let row = |i| w.h.query_all_by_label(&format!("m{i}.txt")).next().unwrap().accesskit_node().id();
+            (0..8).map(row).collect()
+        };
+        let before = rows(&w);
+        for i in 0..12 {
+            put(&d.join(format!("a{n}{i}.txt")), "a");
+        }
+        w.until("the new files", |w| (0..12).all(|i| w.sees(&format!("a{n}{i}.txt"))));
+        w.steps(3);
+        assert_eq!(rows(&w), before, "view {}", n + 1);
+        for i in 0..12 {
+            std::fs::remove_file(d.join(format!("a{n}{i}.txt"))).unwrap();
+        }
+        w.until("them to be gone", |w| (0..12).all(|i| !w.sees(&format!("a{n}{i}.txt"))));
+    }
+    // The same in the sidebar: folding something away moves all that is below it.
+    let below = |w: &Win| w.h.query_all_by_label_contains("STICK, ").next().unwrap().accesskit_node().id();
+    let before = below(&w);
+    w.click("Places, shown");
+    w.until("fewer places", |w| !w.sees("Trash"));
+    assert_eq!(below(&w), before);
+}
+
 #[test]
 fn a_damaged_archive_is_reported() {
     let t = setup();

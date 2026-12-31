@@ -8,6 +8,7 @@ use std::path::PathBuf;
 use std::sync::atomic::Ordering::Relaxed;
 use std::sync::mpsc::{Receiver, channel};
 use std::sync::{Arc, Mutex};
+use std::time::Instant;
 
 use super::identity::Identity;
 use super::ops::{self, Failure, Meant, Op, Outcome, Phase, Progress, Touches};
@@ -70,6 +71,8 @@ pub struct Job {
     pub from: Option<PathBuf>,
     pub to: Option<PathBuf>,
     pub progress: Arc<Progress>,
+    /// When it was asked for, which can be long before it begins.
+    pub asked: Instant,
     pub end: Option<End>,
     /// Single files can be left out while it runs.
     pub copies: bool,
@@ -225,6 +228,7 @@ impl Jobs {
             from,
             to,
             progress: Arc::default(),
+            asked: Instant::now(),
             end: None,
             copies: matches!(op, Op::Copy { .. } | Op::Move { .. } | Op::Transfer { .. }),
             touches: op.touches(),

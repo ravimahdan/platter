@@ -256,7 +256,7 @@ struct Tell {
 impl Tell {
     /// Something is on the clipboard now, and it is ours or not.
     fn found(&self, ours: bool) {
-        let _ = self.whose.fetch_update(SeqCst, SeqCst, |was| match (was, ours) {
+        let _ = self.whose.try_update(SeqCst, SeqCst, |was| match (was, ours) {
             (UNKNOWN, _) | (SOON, false) => None,
             (_, true) => Some(OURS),
             (_, false) => Some(OTHERS),

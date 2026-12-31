@@ -51,9 +51,14 @@ impl App {
         match d {
             Did::Renamed(Ok(u)) => {
                 let Some(to) = u.moved.first().map(|m| m.1.clone()) else { return };
+                let from = u.moved[0].0.clone();
                 self.undo.push(u);
                 self.mention_odd(&to);
-                self.tab_mut().want = vec![to];
+                // A click on another file ends the typing too. That one stays chosen.
+                let chosen = self.tab().paths();
+                if chosen.is_empty() || chosen == [from] {
+                    self.tab_mut().want = vec![to];
+                }
                 // Results of a search are not watched, so look again.
                 self.load(self.active);
             }

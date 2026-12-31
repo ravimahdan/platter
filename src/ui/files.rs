@@ -450,6 +450,7 @@ impl App {
     fn background(&mut self, ui: &mut Ui, r: Rect) {
         let resp = ui.interact(r, ui.scope_id().with("background"), BACK);
         if resp.clicked() || resp.secondary_clicked() {
+            self.tab_mut().by_hand();
             self.tab_mut().clear_selection();
         }
         if resp.secondary_clicked() {
@@ -491,6 +492,7 @@ impl App {
         let last = picked.last().map(|&k| rows[k]);
         let tab = self.tab_mut();
         if tab.selected != set {
+            tab.by_hand();
             tab.selected = set;
             tab.cursor = last;
             tab.anchor = picked.first().map(|&k| rows[k]);
@@ -800,7 +802,7 @@ impl App {
     ) {
         let t = self.t;
         let e = &l.entries[i as usize];
-        let resp = ui.interact(rect, ui.scope_id().with(("row", i)), Sense::click_and_drag());
+        let resp = ui.interact(rect, ui.scope_id().with(("row", l.key_of(i))), Sense::click_and_drag());
         resp.widget_info(|| {
             egui::WidgetInfo::selected(egui::Role::ListItem, true, self.tab().selected.contains(&i), &*e.name)
         });
@@ -874,7 +876,7 @@ impl App {
         self.item_events(ui, &resp, i, icon.union(name));
         if opens && e.is_dir() {
             let c = Rect::from_center_size(pos2(lead - 8.0, y), vec2(22.0, rect.height().min(30.0)));
-            let q = ui.interact(c, ui.scope_id().with(("open", i)), Sense::click());
+            let q = ui.interact(c, ui.scope_id().with(("open", l.key_of(i))), Sense::click());
             let path = l.path_of(i as usize);
             let open = self.tab().open.contains(&path);
             named(&q, &format!("{} {}", if open { "Fold away" } else { "Unfold" }, e.name));
@@ -960,7 +962,7 @@ impl App {
         let e = &l.entries[i as usize];
         let (compact, tiles) = (self.cfg.view == View::Compact, self.cfg.view == View::Tiles);
         let (r, round) = if compact { (cell.shrink2(vec2(3.0, 0.0)), 6) } else { (cell.shrink(3.0), 10) };
-        let resp = ui.interact(r, ui.scope_id().with(("icon", i)), Sense::click_and_drag());
+        let resp = ui.interact(r, ui.scope_id().with(("icon", l.key_of(i))), Sense::click_and_drag());
         resp.widget_info(|| {
             egui::WidgetInfo::selected(egui::Role::ListItem, true, self.tab().selected.contains(&i), &*e.name)
         });
@@ -1159,7 +1161,7 @@ impl App {
             for (r, &i) in rows.iter().enumerate().take(to).skip(from) {
                 let e = &l.entries[i as usize];
                 let c = rect(r);
-                let resp = ui.interact(c, ui.scope_id().with(("col", i)), Sense::click_and_drag());
+                let resp = ui.interact(c, ui.scope_id().with(("col", l.key_of(i))), Sense::click_and_drag());
                 resp.widget_info(|| {
                     egui::WidgetInfo::selected(egui::Role::ListItem, true, self.tab().selected.contains(&i), &*e.name)
                 });

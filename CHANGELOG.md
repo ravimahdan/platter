@@ -4,7 +4,9 @@ What changed for users. The format follows [Keep a Changelog](https://keepachang
 
 ## [Unreleased]
 
-The first version, 0.1.0, is being prepared.
+## [0.1.0-rc.1] - 2026-12-31
+
+A test version, before 0.1.0. **Try it only on files that you have a second copy of.** Two independent checks found ways to lose files. Those have been corrected, but nobody else has checked the corrections yet, and a small risk is known to remain: see "What can still cost a file" in `docs/KNOWN_ISSUES.md`.
 
 ### Added
 
@@ -49,6 +51,9 @@ The first version, 0.1.0, is being prepared.
 - Files dragged from another program into the window did nothing (Wayland)
 - After files had been copied in Platter and then others in another program, pasting in Platter could still give the first ones (Wayland)
 - If no window can be opened, the message says where the reason is written down
+- When a job ended, the new files were selected even if you had clicked on something else since. The next key was then for the wrong file. The same happened when a click on another file ended the typing of a name
+- A click, or files let go on a folder, could be for the wrong item if the folder was read again at that very moment. In the sidebar too
+- "Copy to…", "Move to…" and "Extract to…" did not notice a key that was pressed while the folder was still being read
 
 Found and fixed while preparing this version:
 

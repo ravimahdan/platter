@@ -145,6 +145,7 @@ impl App {
             tab.rows = Default::default();
         }
         tab.clear_selection();
+        tab.chosen = None;
         tab.filter.clear();
         tab.rename = None;
         tab.unnamed = None;

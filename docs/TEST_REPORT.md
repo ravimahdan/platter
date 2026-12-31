@@ -8,12 +8,12 @@ The tables below are from before the last changes of that day. These were: files
 
 | After the last changes | |
 |---|---|
-| Automatic tests | 498 passed, 0 failed, 8 ignored: those below, and one with a real encrypted disc image |
+| Automatic tests | 501 passed, 0 failed, 8 ignored, with Rust 1.101: those below, and one with a real encrypted disc image. Before that, one of 499 had failed under load, and had found a fault: a file chosen while a job ended did not stay chosen ([changelog](../CHANGELOG.md)) |
 | Random use for 30 seconds, a full drive, a drive that hangs | passed |
 | 10,000 files, six file systems, the pulled and the slow stick, power cuts, servers | passed with the program before K01, K10, K12 and K57, and not run again: these have not touched the work on files |
 | Wayland, `scripts/test-wayland.sh` | 10 checks on each of GNOME Shell 46 and 48, KWin 5.27 and 6.3, Sway 1.9 and 1.10: all 60 passed |
 | A drive with real LUKS encryption, through the real `udisks2`, in a virtual machine | a wrong key file and a wrong password are refused, the right key file opens it: `mount::a_real_encrypted_drive_opens_with_its_key_file` |
-| Packages | the `.deb` on Ubuntu 24.04 and Debian 12, the `.rpm` on Fedora 45 and Rocky Linux 9: installed, used, installed again, removed. `udisks2` comes along. Not on openSUSE, whose server gave out a damaged list of packages that day, and not on Arch |
+| Packages | the `.deb` on Ubuntu 24.04 and Debian 12, the `.rpm` on Fedora 45 and Rocky Linux 9: installed, used, installed again, removed. `udisks2` comes along. Not on openSUSE, whose server gave out a damaged list of packages that day. Those of the test version 0.1.0-rc.1, made before the last corrections in the window: also the AppImage and the archive on Debian 12, and the PKGBUILD on Arch |
 | `clippy`, `rustfmt`, `cargo doc`, `shellcheck` | no warnings |
 | Coverage, `cargo deny`, the other packages | not run again |
 
