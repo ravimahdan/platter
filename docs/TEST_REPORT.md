@@ -17,6 +17,16 @@ The tables below are from before the last changes of that day. These were: files
 | `clippy`, `rustfmt`, `cargo doc`, `shellcheck` | no warnings |
 | Coverage, `cargo deny`, the other packages | not run again |
 
+On 1 January 2027 "Recent" was added to the sidebar, its icon and that of the Trash were given the colour of the folders, and a maximised window is now remembered. After that, on the same computer:
+
+| After these changes | |
+|---|---|
+| Automatic tests | 510 passed, 0 failed, 8 ignored, with Rust 1.96; 1.95 builds |
+| A drive that hangs, a full drive, random use for 30 seconds, 10,000 files | passed. The first one had found a fault: one recent file on a drive that does not answer kept the whole list empty. Its test, `hung::recent_files_on_it`, failed before the correction |
+| The program itself on a virtual X11 screen | opens a file and notes it; GTK reads that, and what GTK adds shows up by itself; the list is there after a restart |
+| The size of the window, under the window managers muffin and metacity (X11, zoom 1.3) | the same after closing and starting again: resized, maximised, and made smaller again after that |
+| Six file systems, servers, Wayland, packages, coverage, `cargo deny` | not run again: the work on files, the clipboard, dragging and the packaging have not changed. That a maximised window is remembered has not been tried on Wayland |
+
 ## Result
 
 | | |

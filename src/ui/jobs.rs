@@ -107,7 +107,7 @@ impl App {
         }
         // Some drives send no change events, so look again regardless.
         for i in 0..self.tabs.len() {
-            if matches!(self.tabs[i].loc, Loc::Folder(_) | Loc::Trash) {
+            if matches!(self.tabs[i].loc, Loc::Folder(_) | Loc::Recent | Loc::Trash) {
                 self.load(i);
             }
         }

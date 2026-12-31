@@ -127,6 +127,14 @@ fn setting(schema: &str, key: &str) -> Option<String> {
     (o.ok() && !s.is_empty()).then_some(s)
 }
 
+/// May files that are opened be noted? Can be turned off in the privacy settings of
+/// the desktop. Starts programs, so not for the main thread.
+pub fn remembers_files() -> bool {
+    ["org.cinnamon.desktop.privacy", "org.gnome.desktop.privacy"]
+        .iter()
+        .all(|s| setting(s, "remember-recent-files").as_deref() != Some("false"))
+}
+
 /// Ask the desktop. Starts programs, so not for the main thread.
 pub fn read() -> Desktop {
     let session = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default().to_lowercase();

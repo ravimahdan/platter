@@ -74,7 +74,10 @@ pub struct Config {
     pub list_size: f32,
     pub icon_size: f32,
     pub tile_size: f32,
+    /// Its size when it does not fill the screen.
     pub window: (f32, f32),
+    /// It filled the screen when it was closed.
+    pub maximised: bool,
     /// Which part of the width of the window the sidebar gets.
     pub side: f32,
     pub side_shown: bool,
@@ -140,6 +143,7 @@ impl Default for Config {
             icon_size: 96.0,
             tile_size: 48.0,
             window: (1240.0, 800.0),
+            maximised: false,
             side: 0.18,
             side_shown: true,
             app_size: 1.0,
@@ -274,6 +278,7 @@ impl Config {
                 }
                 "nemo_actions" => c.nemo_actions = yes,
                 "reopen" => c.reopen = yes,
+                "maximised" => c.maximised = yes,
                 "start" => c.home_first = v == "home",
                 "app_icon" => c.icon_follows = v == "desktop",
                 "archive" => c.archive = Format::ALL.into_iter().find(|f| f.ending() == v).unwrap_or(Format::Zip),
@@ -322,7 +327,7 @@ impl Config {
         };
         let columns: Vec<String> = self.columns.iter().map(|(k, w)| format!("{}:{}", k.id(), w.round())).collect();
         let mut s = format!(
-            "view = {view}\nlook = {look}\nicons = {icons}\nsort = {}\ndescending = {}\nhidden = {}\npreview = {}\nfolder_sizes = {}\nicon_size = {}\nlist_size = {}\ntile_size = {}\ntree = {}\ncolumns = {}\nwindow = {}x{}\nside = {:.4}\nside_shown = {}\napp_size = {}\ncolours = {}\nown_frame = {}\nfolder_accent = {}\ndates = {}\ntips = {}\nnemo_actions = {}\nreopen = {}\nstart = {}\napp_icon = {}\narchive = {}\n",
+            "view = {view}\nlook = {look}\nicons = {icons}\nsort = {}\ndescending = {}\nhidden = {}\npreview = {}\nfolder_sizes = {}\nicon_size = {}\nlist_size = {}\ntile_size = {}\ntree = {}\ncolumns = {}\nwindow = {}x{}\nmaximised = {}\nside = {:.4}\nside_shown = {}\napp_size = {}\ncolours = {}\nown_frame = {}\nfolder_accent = {}\ndates = {}\ntips = {}\nnemo_actions = {}\nreopen = {}\nstart = {}\napp_icon = {}\narchive = {}\n",
             self.sort.id(),
             self.descending,
             self.hidden,
@@ -335,6 +340,7 @@ impl Config {
             columns.join(" "),
             self.window.0,
             self.window.1,
+            self.maximised,
             self.side,
             self.side_shown,
             self.app_size,
@@ -388,6 +394,7 @@ mod tests {
             side: 0.25,
             side_shown: false,
             app_size: 1.2,
+            maximised: true,
             accent: Some([1, 2, 254]),
             colours: [[9, 8, 7], [0; 3], [255; 3]],
             own_frame: false,

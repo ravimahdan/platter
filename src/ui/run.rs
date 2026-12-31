@@ -5,6 +5,17 @@
 
 use super::*;
 
+/// Files that were opened show up under Recent, here and in other programs. Not as
+/// root, whose list nobody looks at, and not if the desktop is not to remember them.
+fn note_recent(root: bool, paths: &[PathBuf]) {
+    if !root
+        && desktop::remembers_files()
+        && let Err(e) = recent::add(&recent::file(), paths)
+    {
+        log::warn!("the list of recent files was left as it is: {}", e.kind());
+    }
+}
+
 impl App {
     fn ask_where(&mut self, purpose: Purpose, items: Vec<PathBuf>, names: Vec<String>) {
         let here = self
@@ -96,19 +107,17 @@ impl App {
                 }
             }
             Action::OpenPath(p) => {
-                let out = self.out.clone();
-                thread("open", move || {
-                    if let Err(e) = apps::open(&p) {
-                        out.send(Msg::Failed(format!("Could not open “{}”: {e}", fmt::name(&p))));
-                    }
+                let (out, root) = (self.out.clone(), self.is_root);
+                thread("open", move || match apps::open(&p) {
+                    Ok(()) => note_recent(root, &[p]),
+                    Err(e) => out.send(Msg::Failed(format!("Could not open “{}”: {e}", fmt::name(&p)))),
                 });
             }
             Action::OpenWith(app, paths) => {
-                let out = self.out.clone();
-                thread("open", move || {
-                    if let Err(e) = apps::open_with(&app, &paths) {
-                        out.send(Msg::Failed(format!("Could not start {}: {e}", app.name)));
-                    }
+                let (out, root) = (self.out.clone(), self.is_root);
+                thread("open", move || match apps::open_with(&app, &paths) {
+                    Ok(()) => note_recent(root, &paths),
+                    Err(e) => out.send(Msg::Failed(format!("Could not start {}: {e}", app.name))),
                 });
             }
             Action::Terminal(p) => {
@@ -406,11 +415,12 @@ impl App {
                 });
             }
             Action::Sort(k) => {
-                if self.cfg.sort == k {
-                    self.cfg.descending = !self.cfg.descending;
+                let (sort, descending) = self.order(&self.tab().loc);
+                let new = (k, if sort == k { !descending } else { k.starts_descending() });
+                if self.tab().loc == Loc::Recent {
+                    self.recent_order = new;
                 } else {
-                    self.cfg.sort = k;
-                    self.cfg.descending = k.starts_descending();
+                    (self.cfg.sort, self.cfg.descending) = new;
                 }
                 self.arrange_all();
             }

@@ -119,6 +119,12 @@ impl App {
                     r.context_menu(|ui| self.place_menu(ui, &to));
                     beside(&r, tip);
                 }
+                let on = here == Loc::Recent;
+                let r = self.side_line(ui, "recent", 0.0, "Recent", on, false);
+                self.side_recent(ui, &r, on);
+                self.side_events(ui, &r, Loc::Recent);
+                r.context_menu(|ui| self.place_menu(ui, &Loc::Recent));
+                beside(&r, "The files you used last, here and in other programs");
                 let on = here == Loc::Trash;
                 let r = self.side_line(ui, "trash", 0.0, "Trash", on, false);
                 self.side_trash(ui, &r, on);
@@ -265,13 +271,26 @@ impl App {
         }
     }
 
+    /// Icon themes show the recent files as a folder with a clock on it, so it has the
+    /// colour of the folders.
+    fn side_recent(&mut self, ui: &Ui, resp: &Response, on: bool) {
+        let c = pos2(resp.rect.min.x + 8.0 + ICON, resp.rect.center().y);
+        let at = Rect::from_center_size(c, vec2(18.0, 18.0));
+        let p = ui.painter().clone();
+        if self.cfg.icons == crate::core::config::Icons::Own
+            || !self.sys.paint_folder(&p, at, "recent", || vec!["folder-recent".into()], 1.0)
+        {
+            self.side_glyph(ui, resp, ph::CLOCK_COUNTER_CLOCKWISE, on || self.cfg.tint);
+        }
+    }
+
     fn side_trash(&mut self, ui: &Ui, resp: &Response, on: bool) {
         let at = Rect::from_center_size(pos2(resp.rect.min.x + 8.0 + ICON, resp.rect.center().y), vec2(18.0, 18.0));
         let p = ui.painter().clone();
         if self.cfg.icons == crate::core::config::Icons::Own
             || !self.sys.paint(&p, at, "trash", || vec!["user-trash".into()], 1.0)
         {
-            self.side_glyph(ui, resp, ph::TRASH, on);
+            self.side_glyph(ui, resp, ph::TRASH, on || self.cfg.tint);
         }
     }
 

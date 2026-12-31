@@ -69,6 +69,10 @@ impl App {
         let here = match &tab.loc {
             Loc::Folder(p) => p.clone(),
             Loc::Search { root, .. } => sel.first().and_then(|i| i.path.parent()).unwrap_or(root).to_path_buf(),
+            Loc::Recent => match sel.first().and_then(|i| i.path.parent()) {
+                Some(p) => p.to_path_buf(),
+                None => return,
+            },
             _ => return,
         };
         self.set_menu(sel, here);
@@ -271,8 +275,9 @@ impl App {
     }
 
     pub(super) fn sort_menu(&mut self, ui: &mut Ui) {
+        let (sort, descending) = self.order(&self.tab().loc);
         for k in [SortKey::Name].into_iter().chain(SortKey::COLUMNS) {
-            let arrow = match (self.cfg.sort == k, self.cfg.descending) {
+            let arrow = match (sort == k, descending) {
                 (false, _) => "\u{2003}",
                 (_, true) => ph::ARROW_DOWN,
                 (_, false) => ph::ARROW_UP,
@@ -453,7 +458,7 @@ impl App {
         if !dir {
             self.pick(ui, ph::EYE, "Quick look", "Space", Action::QuickLook);
         }
-        if matches!(self.tab().loc, Loc::Search { .. }) {
+        if matches!(self.tab().loc, Loc::Recent | Loc::Search { .. }) {
             self.pick(ui, ph::FOLDER, "Show in its folder", "", Action::GoSelect(first.clone()));
         }
         ui.separator();

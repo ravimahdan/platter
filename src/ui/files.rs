@@ -21,7 +21,7 @@ use crate::core::config::{Icons, View};
 use crate::core::dates::{self, Days, Form, Slot};
 use crate::core::kinds::{Class, describe, extension};
 use crate::core::listing::{BROKEN, Entry, LINK, Listing, META, SortKey};
-use crate::core::places::Kind;
+use crate::core::places::{self, Kind};
 use crate::core::{fmt, icontheme, thumbs, users};
 
 /// How far the contents of an opened folder are moved to the right.
@@ -203,6 +203,16 @@ impl App {
                         ph::MAGNIFYING_GLASS,
                         "Nothing found",
                         "Hidden folders are only searched while hidden files are shown (Ctrl+H).",
+                        None,
+                    ),
+                    Loc::Recent if !filter.is_empty() => {
+                        self.notice(ui, ph::MAGNIFYING_GLASS, &format!("No recent file is called “{filter}”"), "", None)
+                    }
+                    Loc::Recent => self.notice(
+                        ui,
+                        ph::CLOCK_COUNTER_CLOCKWISE,
+                        "No recent files",
+                        "Files that you open show up here.",
                         None,
                     ),
                     Loc::Trash => self.notice(ui, ph::TRASH, "The Trash is empty", "", None),
@@ -571,6 +581,12 @@ impl App {
             v.insert(0, (SortKey::Folder, SortKey::Folder.width()));
             v.retain(|c| c.0 != SortKey::Kind);
         }
+        if self.tab().loc == Loc::Recent {
+            // Where each one is and when it was used come first.
+            v.retain(|c| ![SortKey::Folder, SortKey::Accessed, SortKey::Kind].contains(&c.0));
+            let width = |k| self.cfg.columns.iter().find(|c| c.0 == k).map_or_else(|| self.usual_width(k), |c| c.1);
+            v.splice(0..0, [SortKey::Folder, SortKey::Accessed].map(|k| (k, width(k))));
+        }
         while !v.is_empty() && v.iter().map(|c| c.1).sum::<f32>() > w - 210.0 {
             // The kind says the least: the icon and the ending show it too.
             let k = v.iter().position(|c| c.0 == SortKey::Kind).unwrap_or(v.len() - 1);
@@ -646,20 +662,21 @@ impl App {
             x += w;
         }
         let mut heads = vec![back];
+        let (sort, descending) = self.order(&self.tab().loc);
         for (n, &(key, c)) in cells.iter().enumerate() {
             let resp = ui.interact(
                 c,
                 ui.scope_id().with(("head", key.id())),
                 if n > 0 { Sense::click_and_drag() } else { Sense::click() },
             );
-            let on = self.cfg.sort == key;
-            let arrow = match (on, self.cfg.descending) {
+            let on = sort == key;
+            let arrow = match (on, descending) {
                 (false, _) => "",
                 (_, true) => ph::CARET_DOWN,
                 (_, false) => ph::CARET_UP,
             };
             let name = if key == SortKey::Modified && self.tab().loc == Loc::Trash { "Deleted" } else { key.title() };
-            let order = match (on, self.cfg.descending) {
+            let order = match (on, descending) {
                 (false, _) => "",
                 (_, true) => ", sorted downwards",
                 (_, false) => ", sorted upwards",
@@ -784,7 +801,12 @@ impl App {
             }
             SortKey::Folder => {
                 let d = &l.dirs[e.dir as usize];
-                let Loc::Search { root, .. } = &self.tab().loc else { return d.to_string_lossy().into_owned() };
+                let home = places::home();
+                let root = match &self.tab().loc {
+                    Loc::Search { root, .. } => root,
+                    Loc::Recent => &home,
+                    _ => return d.to_string_lossy().into_owned(),
+                };
                 let rel = d.strip_prefix(root).unwrap_or(d);
                 if rel.as_os_str().is_empty() { self.name_of(root) } else { rel.to_string_lossy().into_owned() }
             }

@@ -417,6 +417,7 @@ impl App {
 
         let crumbs: Vec<(String, Option<Loc>)> = match self.tab().loc.clone() {
             Loc::Overview => vec![("Overview".into(), None)],
+            Loc::Recent => vec![("Recent".into(), None)],
             Loc::Trash => vec![("Trash".into(), None)],
             Loc::Folder(p) => self.crumbs(&p).into_iter().map(|(n, p)| (n, Some(Loc::Folder(p)))).collect(),
             Loc::Search { root, text } => {

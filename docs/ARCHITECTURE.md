@@ -38,6 +38,7 @@ src/core/
   jobs.rs              which operations run, wait or have ended
   archive/             making (pack.rs), unpacking (unpack.rs), looking inside (list.rs)
   trash.rs             the Trash, as freedesktop.org describes it
+  recent.rs            the recent files, in the list that the desktop's programs share
   identity.rs          which item a name stands for, to notice if it is another one
   aside.rs             taking away one certain item, and keeping others from writing to a file
   reach.rs             going to a folder step by step, never through a link

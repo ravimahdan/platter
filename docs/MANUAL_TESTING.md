@@ -12,7 +12,7 @@ cp -r /usr/share/doc/bash docs; cp /usr/share/pixmaps/*.png . 2>/dev/null; seq 1
 | ID | Do | It should |
 |---|---|---|
 | M01 | Start it from the applications menu | appear in under a second, with the icon in the panel |
-| M02 | Move it, resize it at each edge, maximise, half of the screen, full screen (F11) | behave like other windows; round corners without dark edges |
+| M02 | Move it, resize it at each edge, maximise, half of the screen, full screen (F11) | behave like other windows; closed while maximised, it opens maximised, and goes back to its other size; round corners without dark edges |
 | M03 | Look at the overview | show each drive once, with sizes as in the desktop's disk tool |
 | M04 | Put in a USB stick, open it, copy something to it, eject | show up by itself; eject says when it can be pulled out |
 | M05 | Pull out a stick while copying to it (one without anything important) | say what failed, and stay usable |

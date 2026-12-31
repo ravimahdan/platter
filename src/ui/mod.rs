@@ -57,7 +57,7 @@ use crate::core::places::{self, Place};
 use crate::core::servers::{self, Login, Trouble};
 use crate::core::sync::{lock, spawn, within};
 use crate::core::{
-    appicon, custom_icon, fmt, icontheme, perms, scan, search, single, themes, thumbs, trash, unfinished, watch,
+    appicon, custom_icon, fmt, icontheme, perms, recent, scan, search, single, themes, thumbs, trash, unfinished, watch,
 };
 use chooser::Purpose;
 use dialogs::Dialog;
@@ -458,6 +458,9 @@ pub struct App {
     followers: Vec<mpsc::Sender<String>>,
     followed: String,
     is_root: bool,
+    /// How the recent files are sorted. Not with the folders: the last one comes first,
+    /// whatever was chosen there.
+    recent_order: (SortKey, bool),
     sys: SysIcons,
     was_focused: bool,
     cfg: Config,
@@ -545,6 +548,10 @@ pub struct App {
     title: String,
     frame: u64,
     born: Instant,
+    /// The size it has just been given, and since when.
+    resized: Option<((f32, f32), Instant)>,
+    /// It has been maximised since it was opened.
+    was_maximised: bool,
     edge: frame::Frame,
     /// The room around the window it was made with, in pixels before zooming.
     rim: f32,
@@ -629,6 +636,7 @@ impl App {
         if let Some(w) = &way {
             w.window(cc);
         }
+        let edge = frame::Frame::new(cc, cfg.maximised);
         let mut app = Self {
             t: &theme::LIGHT,
             desktop,
@@ -638,6 +646,7 @@ impl App {
             followers: Vec::new(),
             followed: String::new(),
             is_root: rustix::process::geteuid().is_root(),
+            recent_order: (SortKey::Accessed, true),
             sys,
             was_focused: true,
             saved: (cfg.clone(), Instant::now()),
@@ -705,7 +714,9 @@ impl App {
             title: String::new(),
             frame: 0,
             born,
-            edge: frame::Frame::new(cc),
+            resized: None,
+            was_maximised: false,
+            edge,
             files: clipboard::Clipboard::of(cc, way.clone()),
             rim: 0.0,
             counts: HashMap::new(),
@@ -1001,6 +1012,7 @@ impl App {
         match loc {
             Loc::Overview => "Overview".into(),
             Loc::Folder(p) => self.name_of(p),
+            Loc::Recent => "Recent".into(),
             Loc::Trash => "Trash".into(),
             Loc::Search { text, .. } => format!("Search: {text}"),
             Loc::Space { root, .. } => {
@@ -1239,20 +1251,51 @@ impl App {
     }
 
     /// Remember the size of the window for the next start, in pixels as they
-    /// are before the app is made larger or smaller.
+    /// are before the app is made larger or smaller, and whether it is maximised.
     fn keep_size(&mut self, ctx: &egui::Context, size: egui::Vec2) {
+        /// A window gets its new size a moment before it is said to be maximised, and
+        /// that size is not the one to go back to.
+        const SETTLED: Duration = Duration::from_millis(300);
+        /// By then it is maximised if the desktop does that at all.
+        const OPENED: Duration = Duration::from_secs(3);
         let z = ctx.zoom_factor();
         let rim = self.edge.rim(self.cfg.own_frame) * z;
         if rim != self.rim {
             // The desktop has turned its effects on or off: the visible part
             // keeps its size, with or without room for a shadow around it.
             self.rim = rim;
+            self.resized = None;
             if !self.edge.fills() {
                 ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(frame::outer(self.cfg.window, rim) / z));
             }
-        } else if !self.edge.fills() && size.x > 100.0 {
-            self.cfg.window = ((size.x * z).round(), (size.y * z).round());
+            return;
         }
+        if self.edge.fills_screen(ctx) {
+            (self.cfg.maximised, self.was_maximised, self.resized) = (true, true, None);
+            return;
+        }
+        let opening = self.cfg.maximised && !self.was_maximised && self.born.elapsed() < OPENED;
+        if opening || self.edge.fills() || size.x <= 100.0 {
+            self.resized = None;
+            if opening {
+                ctx.request_repaint_after(OPENED);
+            }
+            return;
+        }
+        let now = ((size.x * z).round(), (size.y * z).round());
+        if now == self.cfg.window && !self.cfg.maximised {
+            self.resized = None;
+            return;
+        }
+        match self.resized {
+            Some((to, since)) if to == now => {
+                if since.elapsed() >= SETTLED {
+                    (self.cfg.window, self.cfg.maximised, self.resized) = (now, false, None);
+                }
+            }
+            _ => self.resized = Some((now, Instant::now())),
+        }
+        ctx.request_repaint_after(SETTLED);
     }
 
     /// Files that are dragged out of the window are offered to the program under
@@ -1417,7 +1460,7 @@ impl eframe::App for App {
 
         let own = self.cfg.own_frame;
         let whole = ctx.content_rect();
-        self.edge.tell(own, ctx.viewport_rect().size(), ctx.pixels_per_point());
+        self.edge.tell(own, ctx.viewport_rect().size(), ctx.pixels_per_point(), ctx.zoom_factor());
         self.edge.edges(&ctx, own, whole);
 
         self.drag_out(&ctx);

@@ -4,6 +4,18 @@ What changed for users. The format follows [Keep a Changelog](https://keepachang
 
 ## [Unreleased]
 
+### Added
+
+- "Recent" in the sidebar: the files you used last, here and in other programs, with the folder each one is in. Files that you open in Platter are added to the list of the desktop, unless its privacy settings say not to remember them
+
+### Fixed
+
+- A window that was maximised when it was closed is maximised again the next time. Its other size is kept too
+
+### Changed
+
+- With Platter's own icons, the Trash in the sidebar has the colour of the folders, if you gave them one
+
 ## [0.1.0-rc.1] - 2026-12-31
 
 A test version, before 0.1.0. **Try it only on files that you have a second copy of.** Two independent checks found ways to lose files. Those have been corrected, but nobody else has checked the corrections yet, and a small risk is known to remain: see "What can still cost a file" in `docs/KNOWN_ISSUES.md`.

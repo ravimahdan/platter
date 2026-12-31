@@ -107,6 +107,16 @@ impl X {
         Some(s)
     }
 
+    /// Come onto the screen maximised. The window library asks the window manager for
+    /// it, which does not listen for a window that it does not know yet. What is
+    /// written on the window by then counts.
+    fn maximise(&self) {
+        let a = &self.atoms;
+        let both = [a._NET_WM_STATE_MAXIMIZED_VERT, a._NET_WM_STATE_MAXIMIZED_HORZ];
+        let _ = self.conn.change_property32(PropMode::REPLACE, self.window, a._NET_WM_STATE, AtomEnum::ATOM, &both);
+        let _ = self.conn.flush();
+    }
+
     /// The keys held right now, whoever is told about them.
     fn held(&self) -> Option<Modifiers> {
         let m = self.conn.query_pointer(self.root).ok()?.reply().ok()?.mask;
@@ -226,8 +236,8 @@ pub fn composited() -> bool {
 }
 
 impl Frame {
-    /// Look at the window that has just been made.
-    pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
+    /// Look at the window that has just been made, and is not on the screen yet.
+    pub fn new(cc: &eframe::CreationContext<'_>, maximised: bool) -> Self {
         let state = Arc::new(AtomicU8::new(0));
         let window = match cc.window_handle().map(|h| h.as_raw()) {
             Ok(RawWindowHandle::Xlib(h)) => Some(h.window as u32),
@@ -241,6 +251,9 @@ impl Frame {
         };
         let x = window.and_then(X::connect).map(Arc::new);
         if let Some(x) = &x {
+            if maximised {
+                x.maximise();
+            }
             // Known before the first frame, so that nothing jumps.
             state.store(x.read().unwrap_or(0), Relaxed);
             let (x, s, ctx) = (x.clone(), state.clone(), cc.egui_ctx.clone());
@@ -265,6 +278,11 @@ impl Frame {
         self.has(MAXIMISED)
     }
 
+    /// The same on Wayland too, where only the window library is told.
+    pub fn fills_screen(&self, ctx: &egui::Context) -> bool {
+        self.maximised() || (self.x.is_none() && ctx.input(|i| i.viewport().maximized) == Some(true))
+    }
+
     /// Can there be round corners and a shadow?
     pub fn composed(&self) -> bool {
         self.has(COMPOSITED)
@@ -280,10 +298,13 @@ impl Frame {
         if own && self.composed() && !self.fills() { ROUND / self.zoom } else { 0.0 }
     }
 
-    /// Tell the window manager which part of the window is the window.
-    pub fn tell(&mut self, own: bool, size: egui::Vec2, scale: f32) {
+    /// Tell the window manager which part of the window is the window. `zoom` is the
+    /// size of the app in this frame. Ours is one behind in the first one, and the
+    /// window manager would go by a wrong rim ever after.
+    pub fn tell(&mut self, own: bool, size: egui::Vec2, scale: f32, zoom: f32) {
         let px = |v: f32| (v * scale).round().max(0.0) as u32;
-        let now = Told { rim: px(self.rim(own)), size: (px(size.x), px(size.y)), round: px(self.round(own)) };
+        let own_px = |v: f32| px(v * self.zoom / zoom);
+        let now = Told { rim: own_px(self.rim(own)), size: (px(size.x), px(size.y)), round: own_px(self.round(own)) };
         if now == self.told {
             return;
         }

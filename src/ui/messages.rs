@@ -38,8 +38,10 @@ impl App {
                 self.columns.insert(p, Column { listing: Arc::new(l), rows: Arc::new(rows), folders });
             }
             Msg::Changed(p) => {
+                let recent = recent::file().parent() == Some(&p);
                 for i in 0..self.tabs.len() {
-                    if self.tabs[i].loc.folder() == Some(&p) || self.tabs[i].open.contains(&p) {
+                    let t = &self.tabs[i];
+                    if t.loc.folder() == Some(&p) || t.open.contains(&p) || (recent && t.loc == Loc::Recent) {
                         self.load(i);
                     }
                 }
@@ -253,6 +255,9 @@ impl App {
             self.tabs.iter().filter_map(|t| t.loc.folder().map(Path::to_path_buf)).collect();
         keep.extend(self.tabs.iter().flat_map(|t| t.open.iter().cloned()));
         keep.extend(self.columns.keys().cloned());
+        if self.tabs.iter().any(|t| t.loc == Loc::Recent) {
+            keep.extend(recent::file().parent().map(Path::to_path_buf));
+        }
         self.watcher.retain(&keep);
     }
 

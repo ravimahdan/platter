@@ -15,6 +15,8 @@ pub enum Loc {
     /// Every drive and how full it is.
     Overview,
     Folder(PathBuf),
+    /// The files that were used last, wherever they are.
+    Recent,
     Trash,
     Search {
         root: PathBuf,
@@ -44,7 +46,7 @@ impl Loc {
     }
     /// The views that show a list of files.
     pub fn lists(&self) -> bool {
-        matches!(self, Loc::Folder(_) | Loc::Trash | Loc::Search { .. })
+        matches!(self, Loc::Folder(_) | Loc::Recent | Loc::Trash | Loc::Search { .. })
     }
 }
 

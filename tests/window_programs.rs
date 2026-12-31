@@ -66,6 +66,8 @@ fn programs() {
             add(quiet, "exit 0");
         }
         add("xdg-mime", "echo ed.desktop");
+        // The desktop remembers files unless a test says otherwise.
+        add("gsettings", "case \"$*\" in *remember-recent-files) [ -e \"$0.off\" ] && echo false ;; *) exit 1 ;; esac");
         add("zenity", &format!("echo '{}'", d.join("own.png").display()));
         image::RgbImage::from_pixel(8, 8, image::Rgb([9, 9, 200])).save(d.join("own.png")).unwrap();
         // Two programs, and a set of icons, in the folder for data.
@@ -233,6 +235,45 @@ fn opens_files_and_programs() {
     w.key(CTRL | ALT, Key::Plus);
     w.until("the new look", |_| told().contains("app_size = 1.1\n"));
     assert_eq!(told().matches("columns = ").count(), 1, "its own columns stay");
+}
+
+/// Also with a program of one's choice, but not a program that did not start, and
+/// not if the desktop is not to remember files.
+#[test]
+fn opened_files_are_recent_ones() {
+    use platter::core::recent;
+    let t = setup();
+    let d = t.path();
+    for n in ["first.txt", "second.txt", "third.txt", "untold.txt"] {
+        put(&d.join(n), n);
+    }
+    let noted = |n: &str| {
+        let l = recent::list(&recent::file(), |_| {});
+        (0..l.entries.len()).any(|i| l.path_of(i) == d.join(n))
+    };
+    let mut w = open(d);
+    w.click("first.txt");
+    w.key(NONE, Key::Enter);
+    w.until("it to be noted", |_| noted("first.txt"));
+    w.menu_of("second.txt", "Open with");
+    w.choose("Other app…");
+    w.click("Viewer");
+    w.until("the other one to be noted", |_| noted("second.txt"));
+    let off = bin().join("gsettings.off");
+    put(&off, "");
+    w.click("untold.txt");
+    w.key(NONE, Key::Enter);
+    w.until("it to open", |_| called("xdg-open", "untold.txt"));
+    // What would be noted by mistake is there before what is opened next.
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    fs::remove_file(off).unwrap();
+    w.click("third.txt");
+    w.key(NONE, Key::Enter);
+    w.until("the last one", |_| noted("third.txt"));
+    assert!(!noted("untold.txt"));
+    w.click("Recent");
+    w.until("the list", |w| ["first.txt", "second.txt", "third.txt"].iter().all(|n| w.sees(n)));
+    assert!(!w.sees("untold.txt"));
 }
 
 #[test]

@@ -231,6 +231,44 @@ fn work_that_is_stuck_there() {
     assert_eq!(text(local.join("x.txt")), "local");
 }
 
+/// Files on it are among the recent ones, the last one of all too, and one of them
+/// through a link. The others are listed all the same.
+#[test]
+fn recent_files_on_it() {
+    use platter::core::{recent, thumbs};
+    let Some(hung) = hung() else { return };
+    let d = setup();
+    put(&d.path().join("here/x.txt"), "x");
+    symlink(&hung, d.path().join("link")).unwrap();
+    let t = |y| format!("20{y}-01-01T00:00:00Z");
+    let mark = |p: &Path, y| {
+        let (uri, t) = (thumbs::uri(p), t(y));
+        format!("<bookmark href=\"{uri}\" added=\"{t}\" modified=\"{t}\" visited=\"{t}\"></bookmark>")
+    };
+    let marks = [
+        mark(&hung.join("share/far.txt"), 26),
+        mark(&d.path().join("link/other.txt"), 25),
+        mark(&d.path().join("here/x.txt"), 24),
+    ];
+    let list = recent::file();
+    fs::create_dir_all(list.parent().unwrap()).unwrap();
+    fs::write(&list, format!("<xbel>{}</xbel>", marks.concat())).unwrap();
+    let mut w = Win::open(None);
+    goes_on(&mut w, "the recent files", |w| w.click("Recent"));
+    w.until("the one that is here", |w| w.sees("x.txt"));
+    // Nor does it keep others from being noted.
+    let (l, h) = (list.clone(), hung.join("share/far.txt"));
+    std::thread::spawn(move || recent::add(&l, &[h]));
+    std::thread::sleep(Duration::from_millis(100));
+    put(&d.path().join("here/y.txt"), "y");
+    let (tx, rx) = std::sync::mpsc::channel();
+    let (l, y) = (list.clone(), d.path().join("here/y.txt"));
+    std::thread::spawn(move || tx.send(recent::add(&l, &[y]).is_ok()));
+    assert_eq!(rx.recv_timeout(Duration::from_secs(5)), Ok(true), "noting another file waits for the drive");
+    w.until("the new one", |w| w.sees("y.txt"));
+    fs::remove_file(&list).unwrap();
+}
+
 /// F16: the settings are saved when the window closes. If the home folder is on
 /// that drive, this must not keep the window for ever.
 #[test]

@@ -75,6 +75,7 @@ pub fn open(
             .with_decorations(!config.own_frame)
             .with_transparent(true)
             .with_inner_size(frame::outer(config.window, rim))
+            .with_maximized(config.maximised)
             .with_min_inner_size(frame::outer(core::config::SMALLEST, rim)),
         ..Default::default()
     };

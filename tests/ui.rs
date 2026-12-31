@@ -836,6 +836,60 @@ fn an_action_of_ones_own() {
     w.key(NONE, Key::Escape);
 }
 
+/// The last one first, whatever the folders are sorted by, and up to date by itself.
+#[test]
+fn recent_files() {
+    use platter::core::recent;
+    let t = setup();
+    let d = t.path();
+    put(&d.join("far/older.txt"), "o");
+    put(&d.join("a newer.txt"), "n");
+    let list = recent::file();
+    assert!(list.starts_with(home().ancestors().nth(2).unwrap()), "the list is the real one");
+    recent::add(&list, &[d.join("far/older.txt")]).unwrap();
+    let mut w = Win::open(Some(d));
+    w.click("Recent");
+    w.until("the recent file", |w| w.sees("older.txt") && !w.sees("a newer.txt"));
+    // The dates in the list count whole seconds.
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    recent::add(&list, &[d.join("a newer.txt")]).unwrap();
+    w.until("the other one", |w| w.sees("a newer.txt"));
+    let top = |w: &Win, n: &str| w.h.query_all_by_label(n).next().unwrap().rect().min.y;
+    assert!(top(&w, "a newer.txt") < top(&w, "older.txt"));
+    w.click("Sort by Last opened, sorted downwards");
+    w.until("the other order", |w| top(w, "a newer.txt") > top(w, "older.txt"));
+    w.click("older.txt");
+    w.menu("Show in its folder");
+    w.until("its folder", |w| w.sees("older.txt") && !w.sees("a newer.txt"));
+}
+
+/// Their pictures in the sidebar have the colour of the folders there.
+#[test]
+fn recent_and_trash_look_like_the_other_places() {
+    use egui::Shape;
+    use egui_phosphor::regular as ph;
+    use platter::core::config::Icons;
+    let t = setup();
+    for tint in [true, false] {
+        let config = Config { icons: Icons::Own, tint, accent: Some([200, 30, 90]), ..Config::default() };
+        let mut w = Win::with(Some(t.path()), config, vec2(1100.0, 720.0));
+        w.until("the sidebar", |w| w.sees("Recent"));
+        let colour = |glyph: &str| {
+            let found = w.h.output().shapes.iter().find_map(|s| match &s.shape {
+                // There is another clock in the toolbar.
+                Shape::Text(t) if t.galley.text() == glyph && t.pos.x < 60.0 => {
+                    Some(t.galley.job.sections[0].format.color)
+                }
+                _ => None,
+            });
+            found.unwrap_or_else(|| panic!("no {glyph:?} in the sidebar"))
+        };
+        for other in [ph::CLOCK_COUNTER_CLOCKWISE, ph::TRASH] {
+            assert_eq!(colour(other), colour(ph::HOUSE), "{other:?} in the accent colour: {tint}");
+        }
+    }
+}
+
 #[test]
 fn the_overview_and_its_menus() {
     let t = setup();
@@ -846,7 +900,7 @@ fn the_overview_and_its_menus() {
         w.key(m, k);
     }
     // The menus of the places. Nothing is chosen from them.
-    for on in ["Overview", "Home", "Trash"] {
+    for on in ["Overview", "Home", "Recent", "Trash"] {
         w.h.query_all_by_label(on).next().unwrap().click_secondary();
         w.steps(5);
         w.key(NONE, Key::Escape);

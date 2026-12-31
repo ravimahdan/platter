@@ -43,6 +43,7 @@ Every feature, where it is in the code, and since when. It is the list to check 
 | Columns of your choice | right-click on the headings | `ui/files.rs` | before |
 | Folder zoom and app zoom | Ctrl+wheel, Ctrl+Alt+wheel | `ui/keys.rs` | before |
 | Filter and search | type, Enter | `core/search.rs` | before |
+| Recent files, shared with other programs | "Recent" in the sidebar | `core/recent.rs` | new |
 | Quick look and preview | Space, Ctrl+I | `ui/quick.rs`, `ui/preview.rs` | before |
 | Thumbnails, shared with other programs | by themselves | `core/thumbs.rs` | before |
 | Open, Open with, usual app | Enter, right-click | `core/apps.rs` | before |

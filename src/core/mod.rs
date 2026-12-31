@@ -29,6 +29,7 @@ pub mod perms;
 pub mod places;
 pub mod proc;
 mod reach;
+pub mod recent;
 pub mod rename;
 pub mod scan;
 pub mod search;

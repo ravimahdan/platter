@@ -76,6 +76,20 @@ impl App {
                     out.send(Msg::Listing { tab: id, generation, listing: l });
                 });
             }
+            Loc::Recent => {
+                tab.loading = Some(Instant::now());
+                let watcher = self.watcher.clone();
+                thread("list-recent", move || {
+                    let file = recent::file();
+                    // Watch first, so nothing is missed in between.
+                    if let Some(d) = file.parent() {
+                        watcher.add(d);
+                    }
+                    let o = out.clone();
+                    let listing = recent::list(&file, |listing| o.send(Msg::Listing { tab: id, generation, listing }));
+                    out.send(Msg::Listing { tab: id, generation, listing });
+                });
+            }
             Loc::Trash => {
                 tab.loading = Some(Instant::now());
                 let mounts = mounted(&disks);
@@ -202,7 +216,7 @@ impl App {
                 }
             }
             Loc::Search { root, .. } => self.go(Loc::Folder(root)),
-            Loc::Trash => self.go(Loc::Overview),
+            Loc::Recent | Loc::Trash => self.go(Loc::Overview),
             Loc::Overview => {}
         }
     }
@@ -309,6 +323,11 @@ impl App {
         });
     }
 
+    /// What the list of a place is sorted by, and whether downwards.
+    pub(super) fn order(&self, loc: &Loc) -> (SortKey, bool) {
+        if *loc == Loc::Recent { self.recent_order } else { (self.cfg.sort, self.cfg.descending) }
+    }
+
     pub(super) fn arrange(&mut self, i: usize) {
         let tab = &self.tabs[i];
         let l = &tab.listing;
@@ -322,9 +341,10 @@ impl App {
                 .flatten()
                 .and_then(|s| s.get(l.entries[i].file_name()).copied())
         };
-        // Things in the Trash and results of a search are shown even if hidden.
+        // Recent files, things in the Trash and results of a search are shown even if hidden.
         let hidden = self.cfg.hidden || !matches!(tab.loc, Loc::Folder(_));
-        let rows = listing::arrange(l, self.cfg.sort, self.cfg.descending, hidden, &tab.filter, &find);
+        let (sort, descending) = self.order(&tab.loc);
+        let rows = listing::arrange(l, sort, descending, hidden, &tab.filter, &find);
         let tab = &mut self.tabs[i];
         // Never act on something that is filtered out of sight.
         if !tab.selected.is_empty() {

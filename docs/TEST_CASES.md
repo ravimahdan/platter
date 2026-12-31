@@ -277,6 +277,9 @@ The name of a test says where it is: `safety::…` is in `tests/safety.rs`, `job
 | SIDE-P02 | window on an empty folder | The tree of folders | Follows the open folder, folds, shows new folders | as expected | E2 | auto | passed | `ui::the_tree_follows_the_open_folder` |
 | SIDE-P03 | window on an empty folder | Connect to a server without GVfs | Says what is missing | as expected | E2 | auto | passed | `ui::a_server_is_asked_for` |
 | SIDE-P04 | window on an empty folder | Scroll the sidebar at 100, 130 and 200 % | "Overview" stays, the rest goes below the toolbar | as expected | E2 | auto | passed | `ui::the_sidebar_scrolls_below_the_toolbar` |
+| SIDE-P05 | window on an empty folder | Recent files: noted by another program, sorted, shown in their folder | The last one first; new ones appear by themselves | as expected | E2 | auto | passed | `ui::recent_files` |
+| SIDE-P06 | programs that only pretend | Open files, also with "Open with", and once with the desktop told not to remember files | All but that one are under "Recent" | as expected | E2 | auto | passed | `window_programs::opened_files_are_recent_ones` |
+| SIDE-P07 | a drive that does not answer | Recent files on it and elsewhere | The others are listed and noted all the same | as expected | E2 | auto | passed | `hung::recent_files_on_it` |
 | SIDE-B01 | empty folder | Add the same twice | Once | as expected | E1 | auto | passed | `bookmarks::adds_reorders_and_never_repeats` |
 
 ## SET: Settings, themes, dates
