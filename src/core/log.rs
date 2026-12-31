@@ -46,8 +46,11 @@ fn stamp(t: SystemTime) -> String {
 
 impl Log for Logger {
     fn enabled(&self, m: &Metadata) -> bool {
-        // Others may name files in what they say.
-        m.level() <= log::max_level() && (m.target().starts_with("platter") || log::max_level() >= Level::Debug)
+        // Others may name files in what they say. The window library says there why
+        // the window could not be opened.
+        let window = m.level() == Level::Error && m.target().starts_with("eframe");
+        let ours = window || m.target().starts_with("platter");
+        m.level() <= log::max_level() && (ours || log::max_level() >= Level::Debug)
     }
 
     fn log(&self, r: &Record) {

@@ -7,6 +7,7 @@ mod chrome;
 pub mod clipboard;
 mod connect;
 mod dialogs;
+pub mod dragout;
 mod files;
 pub mod frame;
 mod icons;
@@ -27,6 +28,7 @@ mod sysicons;
 mod tab;
 pub mod theme;
 mod unlock;
+pub mod wayland;
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::ffi::{OsStr, OsString};
@@ -44,7 +46,7 @@ use crate::core::bookmarks::{self, Bookmark};
 use crate::core::config::{APP_SIZES, Config, Icons, Look, View};
 use crate::core::desktop::{self, Desktop, Palette};
 use crate::core::drives::{self, Disk, Snapshot, Volume};
-use crate::core::identity::Seen;
+use crate::core::identity::{Identity, Seen};
 use crate::core::jobs::{Event, Jobs};
 use crate::core::kinds::Class;
 use crate::core::listing::{self, Listing, SortKey};
@@ -54,7 +56,9 @@ use crate::core::ops::{self, Conflict, Failure, Op, Undo};
 use crate::core::places::{self, Place};
 use crate::core::servers::{self, Login, Trouble};
 use crate::core::sync::{lock, spawn, within};
-use crate::core::{custom_icon, fmt, icontheme, perms, scan, search, single, themes, thumbs, trash, unfinished, watch};
+use crate::core::{
+    appicon, custom_icon, fmt, icontheme, perms, scan, search, single, themes, thumbs, trash, unfinished, watch,
+};
 use chooser::Purpose;
 use dialogs::Dialog;
 use menus::Menu;
@@ -163,6 +167,8 @@ pub enum Action {
     View(View),
     Look(Look),
     Icons(Icons),
+    /// The icon of the app itself follows the desktop, or no longer does.
+    AppIcon,
     Dates(crate::core::dates::Dates),
     /// One step smaller or larger; 0 for the usual size.
     Zoom(i8),
@@ -208,6 +214,8 @@ pub enum Action {
     OwnFrame(bool),
     SetMode(PathBuf, u32),
     SetGroup(PathBuf, u32),
+    /// Give this very item to another user.
+    SetOwner(PathBuf, Identity, u32),
     /// Give everything inside a folder the rights of the folder.
     Spread(PathBuf),
     /// Open every file of this type with that app.
@@ -242,6 +250,8 @@ enum Msg {
     Failed(String),
     Connected(u64, Result<PathBuf, Trouble>),
     Unlocked(u64, String, Result<PathBuf, drives::NotOpened>),
+    /// The key file that was chosen for this drive.
+    KeyFile(String, Result<Option<PathBuf>, String>),
     /// A rename that was cut short the last time has been put right.
     NamesBack(unfinished::Tidied),
     /// The settings could not be written.
@@ -319,6 +329,7 @@ enum Did {
     },
     Rights(Result<Undo, String>),
     Group(Result<(), String>),
+    Owner(Result<bool, String>),
     /// What there is to delete, to ask about it. And what cannot be looked at.
     ToDelete {
         what: Deleting,
@@ -421,6 +432,8 @@ pub struct Start {
     /// Another window tells how to look.
     pub follow: Option<Follow>,
     pub born: Instant,
+    /// What is needed on Wayland, made before the window.
+    pub way: Option<Arc<wayland::Link>>,
 }
 
 /// How to look like the window this one was opened from: `core/looks.rs`.
@@ -546,6 +559,14 @@ pub struct App {
     /// How far the wheel has turned towards the next size of the app.
     turned: f32,
     told_unsaved: bool,
+    /// Colours of the icon that this window has. `None`: the usual ones.
+    own_icon: Option<String>,
+    /// Files on their way into another program.
+    out_drag: dragout::Source,
+    /// What the window library cannot do, if this is Wayland.
+    way: Option<Arc<wayland::Link>>,
+    /// Dropped into the window there.
+    brought: Vec<PathBuf>,
 }
 
 /// Do something in the background. If the system cannot start another thread,
@@ -557,7 +578,7 @@ fn thread(name: &str, f: impl FnOnce() + Send + 'static) {
 impl App {
     /// Called once the window is there, before its first frame.
     pub fn new(cc: &eframe::CreationContext<'_>, start: Start) -> Self {
-        let Start { config: cfg, bad, place, look, follow, born } = start;
+        let Start { config: cfg, bad, place, look, follow, born, way } = start;
         let trash = place == crate::args::Place::Trash;
         let (start, server) = match place {
             crate::args::Place::Path(p) => (Some(p), None),
@@ -576,6 +597,7 @@ impl App {
             if !(t.renamed.is_empty() && t.renamed_else.is_empty() && t.kept.is_empty()) {
                 o.send(Msg::NamesBack(t));
             }
+            trash::sweep();
         });
         // One that is told does not ask by itself: root has another desktop.
         let told = follow.is_some();
@@ -604,6 +626,9 @@ impl App {
             desk_rx.recv_timeout(Duration::from_millis(120)).unwrap_or(Desktop { dark: true, ..Default::default() })
         });
 
+        if let Some(w) = &way {
+            w.window(cc);
+        }
         let mut app = Self {
             t: &theme::LIGHT,
             desktop,
@@ -681,7 +706,7 @@ impl App {
             frame: 0,
             born,
             edge: frame::Frame::new(cc),
-            files: clipboard::Clipboard::of(cc),
+            files: clipboard::Clipboard::of(cc, way.clone()),
             rim: 0.0,
             counts: HashMap::new(),
             links: HashMap::new(),
@@ -690,13 +715,20 @@ impl App {
             side_peek: false,
             turned: 0.0,
             told_unsaved: false,
+            own_icon: None,
+            out_drag: dragout::Source::of(cc, way.clone()),
+            way,
+            brought: vec![],
         };
         if let Some(b) = bad {
             app.say_error(b);
         }
         app.rim = app.edge.rim(app.cfg.own_frame);
         if let Some(front) = app.edge.front() {
-            single::listen(app.shown.clone(), front);
+            single::listen(app.shown.clone(), move |_| front());
+        } else if let Some(way) = app.way.clone() {
+            // Only for somebody whom the desktop has given a word for it.
+            single::listen(app.shown.clone(), move |token| token.is_some_and(|t| way.front(t)));
         }
         ctx.set_zoom_factor(app.cfg.app_size);
         app.edge.zoom = app.cfg.app_size;
@@ -716,7 +748,7 @@ impl App {
             app.new_tab(Loc::Folder(p));
         }
         if app.tabs.is_empty() {
-            app.new_tab(if trash { Loc::Trash } else { Loc::Overview });
+            app.new_tab(if trash { Loc::Trash } else { app.first_place() });
         }
         app.active = 0;
         if let Some(p) = start {
@@ -735,6 +767,11 @@ impl App {
         app
     }
 
+    /// What a new window and a new tab show.
+    fn first_place(&self) -> Loc {
+        if self.cfg.home_first { Loc::Folder(places::home()) } else { Loc::Overview }
+    }
+
     /// No work on files is going on or waiting.
     pub fn idle(&self) -> bool {
         self.jobs.active() == 0
@@ -743,6 +780,11 @@ impl App {
     /// How many items the open folder shows.
     pub fn shown(&self) -> usize {
         self.tab().rows.len()
+    }
+
+    /// The folder that is open.
+    pub fn looking_at(&self) -> Option<PathBuf> {
+        self.tab().loc.folder().map(Path::to_path_buf)
     }
 
     /// Stop all work on files, and give it a moment to remove what is not
@@ -1090,7 +1132,8 @@ impl App {
     /// The edge between the sidebar and the files can be pulled. What is kept
     /// is its share of the window, so it grows and shrinks with that.
     fn side_edge(&mut self, ui: &mut egui::Ui, whole: egui::Rect, x: f32) {
-        let grip = egui::Rect::from_x_y_ranges(x - 4.0..=x + 4.0, whole.y_range());
+        // Beside the scroll bar of the sidebar, not on top of it.
+        let grip = egui::Rect::from_x_y_ranges(x - sidebar::EDGE..=x + 5.0, whole.y_range());
         let resp = ui.interact(grip, ui.scope_id().with("side-edge"), theme::BACK);
         // The corners next to the sidebar are as round as those of the window.
         let p = ui.painter();
@@ -1212,8 +1255,88 @@ impl App {
         }
     }
 
+    /// Files that are dragged out of the window are offered to the program under
+    /// the pointer. Before anything in the window can take them: another window
+    /// may lie on top of this one.
+    fn drag_out(&mut self, ctx: &egui::Context) {
+        let held = egui::DragAndDrop::payload::<Dragged>(ctx);
+        let Some(d) = held.filter(|_| self.tab().loc != Loc::Trash) else { return self.out_drag.cancel() };
+        let within = ctx.content_rect();
+        self.out_drag.beyond = ctx.pointer_latest_pos().is_some_and(|p| !within.contains(p));
+        if ctx.input(|i| i.pointer.any_released()) {
+            if self.out_drag.let_go() {
+                egui::DragAndDrop::clear_payload(ctx);
+            }
+            return;
+        }
+        self.out_drag.hold(&d.items);
+    }
+
+    /// Whether they can be let go out there. After everything in the window has
+    /// had its say about the pointer.
+    fn drag_out_pointer(&self, ctx: &egui::Context) {
+        if let Some(taken) = self.out_drag.outside() {
+            use egui::CursorIcon::{Copy, NoDrop};
+            ctx.set_cursor_icon(if taken { Copy } else { NoDrop });
+            // The pointer may rest there, and the answer still change.
+            ctx.request_repaint_after(Duration::from_millis(50));
+        }
+    }
+
+    /// While the desktop of Wayland has the files that are dragged, only it says
+    /// where the pointer is, and that the button was let go.
+    fn hear_drag(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        use egui::Event::{PointerButton, PointerGone, PointerMoved};
+        use wayland::News;
+        let Some(way) = &self.way else { return };
+        let z = ctx.zoom_factor();
+        let (button, modifiers) = (egui::PointerButton::Primary, ctx.input(|i| i.modifiers));
+        let let_go = |raw: &mut egui::RawInput, pos| {
+            raw.events.extend([PointerMoved(pos), PointerButton { pos, button, pressed: false, modifiers }]);
+        };
+        for n in way.news() {
+            match n {
+                News::Back(x, y) => raw.events.push(PointerMoved(egui::pos2(x, y) / z)),
+                News::Away => raw.events.push(PointerGone),
+                News::Here(x, y) => {
+                    self.out_drag.over();
+                    let_go(raw, egui::pos2(x, y) / z);
+                }
+                News::Ended => {
+                    self.out_drag.over();
+                    egui::DragAndDrop::clear_payload(ctx);
+                    let_go(raw, egui::pos2(-1e4, -1e4));
+                    raw.events.push(PointerGone);
+                }
+                News::Dropped(files) => self.brought.extend(files),
+            }
+        }
+    }
+
+    /// Give the app the icon that goes with the desktop, or its usual one.
+    fn fit_app_icon(&mut self) {
+        let want = self.cfg.icon_follows.then(|| appicon::picture(&self.desktop));
+        if want == self.own_icon {
+            return;
+        }
+        self.own_icon.clone_from(&want);
+        // One that is told belongs to root, who has another home.
+        let (ctx, told) = (self.out.ctx.clone(), self.told);
+        thread("app-icon", move || {
+            let svg = want.as_deref().unwrap_or(appicon::USUAL);
+            if let Some((width, height, rgba)) = icontheme::svg_from(svg.as_bytes(), 256) {
+                let icon = Arc::new(egui::IconData { rgba, width, height });
+                ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Icon(Some(icon)));
+            }
+            if !told && let Err(e) = appicon::put(&places::home().join(".icons/hicolor"), want.as_deref()) {
+                log::warn!("the icon for the menu could not be changed: {e}");
+            }
+        });
+    }
+
     fn drops(&mut self, ctx: &egui::Context) {
-        let dropped: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).collect());
+        let mut dropped = std::mem::take(&mut self.brought);
+        ctx.input(|i| dropped.extend(i.raw.dropped_files.iter().map(|f| f.path().to_path_buf())));
         if !dropped.is_empty() {
             if self.tab().loc.folder().is_some() {
                 self.actions.push(Action::PastePaths(dropped));
@@ -1255,6 +1378,7 @@ impl eframe::App for App {
             raw.events.insert(0, egui::Event::PointerMoved(p * (self.edge.zoom / z)));
         }
         self.edge.zoom = z;
+        self.hear_drag(ctx, raw);
         self.edge.grab(ctx, self.cfg.own_frame, ctx.content_rect(), &mut raw.events);
         // Nothing is laid out in the room for the shadow.
         raw.safe_area_insets =
@@ -1296,6 +1420,7 @@ impl eframe::App for App {
         self.edge.tell(own, ctx.viewport_rect().size(), ctx.pixels_per_point());
         self.edge.edges(&ctx, own, whole);
 
+        self.drag_out(&ctx);
         self.use_pane(&ctx);
         self.keys(&ctx);
         self.drops(&ctx);
@@ -1315,6 +1440,7 @@ impl eframe::App for App {
             self.quick_look(&ctx);
         }
         self.overlays(&ctx);
+        self.drag_out_pointer(&ctx);
         self.edge.paint(&ctx, own, self.t, whole, focused);
 
         let actions = std::mem::take(&mut self.actions);
@@ -1357,6 +1483,9 @@ impl eframe::App for App {
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
         single::end();
+        if let Some(w) = &self.way {
+            w.end();
+        }
         self.note_tabs();
         if self.cfg != self.saved.0 {
             // A home folder on a server that is gone must not keep the window.

@@ -1,8 +1,13 @@
 //! Who may do what with a file or a folder, in words instead of octal digits.
 
+use std::fs::File;
 use std::io;
-use std::os::unix::fs::{MetadataExt, PermissionsExt};
+use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
+use std::os::unix::process::CommandExt;
 use std::path::Path;
+use std::process::{Command, Stdio};
+
+use super::identity::Identity;
 
 /// The three groups of people that rights are given to.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -116,6 +121,42 @@ pub fn set(path: &Path, mode: u32) -> io::Result<u32> {
 /// Give an item to another group.
 pub fn set_group(path: &Path, gid: u32) -> io::Result<()> {
     std::os::unix::fs::chown(path, None, Some(gid))
+}
+
+/// Give an item to another user. Only root can do that, so the desktop asks for a
+/// password each time, and this waits for it. `id`: it has to be this one.
+/// `false` if the question was closed.
+///
+/// Root does not get the path: until the password is typed, any other program
+/// could put a link to something else there. It gets the item itself, opened
+/// here and looked at, as its standard input.
+pub fn set_owner(path: &Path, id: &Identity, uid: u32) -> Result<bool, String> {
+    let item = std::fs::OpenOptions::new().read(true).custom_flags(libc::O_PATH).open(path);
+    let item: File = item.map_err(|e| super::ops::why(&e))?;
+    if !item.metadata().is_ok_and(|m| Identity::of(&m).same(id)) {
+        return Err("Something else is in its place now. Look at it again".into());
+    }
+    // Never found by way of `PATH`, which other programs can change.
+    let chown = ["/usr/bin/chown", "/bin/chown", "/run/current-system/sw/bin/chown"];
+    let chown = chown.into_iter().find(|p| Path::new(p).exists()).ok_or("“chown” is not installed")?;
+    let root = rustix::process::geteuid().is_root();
+    let mut c = if root { Command::new(chown) } else { Command::new("pkexec") };
+    if !root {
+        c.arg(chown);
+    }
+    c.args(["--", &uid.to_string(), "/proc/self/fd/0"]);
+    // Away from the terminal, so that the desktop asks and not that.
+    // SAFETY: setsid only changes the new process, and may be called between fork
+    // and exec.
+    unsafe { c.pre_exec(|| rustix::process::setsid().map(|_| ()).map_err(Into::into)) };
+    match c.stdin(item).stdout(Stdio::null()).stderr(Stdio::null()).status() {
+        Ok(s) if s.success() => Ok(true),
+        Ok(s) if !root && s.code() == Some(126) => Ok(false),
+        Ok(s) if !root && s.code() == Some(127) => Err("The password was not accepted".into()),
+        Ok(_) => Err("The drive does not allow it".into()),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Err("“pkexec” is not installed".into()),
+        Err(e) => Err(super::ops::why(&e)),
+    }
 }
 
 #[cfg(test)]

@@ -428,6 +428,10 @@ pub(super) struct Original {
     pub into: PathBuf,
     /// The copy, if it is certain which one that is.
     pub id: Option<Identity>,
+    /// How the copy looked when it had got its name.
+    pub placed: Option<Stamp>,
+    /// It has taken the place of something that is in the Trash now.
+    pub replaced: bool,
     /// With everything in a folder before the folder.
     pub parts: Vec<Part>,
 }
@@ -451,6 +455,34 @@ impl Original {
     pub fn is_there(&self) -> bool {
         let last = self.parts.last().map(|p| p.from.id);
         last.is_some_and(|id| id.still_at(&self.from).unwrap_or(false))
+    }
+
+    /// Is all of it still there as it was copied, so that the copy can go
+    /// instead? Not if anything was done to that, or if it has replaced something.
+    pub fn is_whole(&self) -> bool {
+        let says = self.says();
+        let copy = |p: &Part, dst: &Path| {
+            let now = Stamp::at(dst);
+            now.is_ok_and(|now| match &self.placed {
+                Some(was) if p.rel.as_os_str().is_empty() => {
+                    was.alike(&p.to) && if says.1 == Says::Everything { was.untouched(&now) } else { was.alike(&now) }
+                }
+                Some(_) => p.to.alike(&now),
+                None => false,
+            })
+        };
+        !self.replaced
+            && self.is_there()
+            && self.parts.iter().all(|p| {
+                let (src, dst) = (inside(&self.from, &p.rel), inside(&self.dest, &p.rel));
+                p.check(&src, &dst, says) == Ok(true) && (p.from.id.is_dir() || copy(p, &dst))
+            })
+    }
+
+    /// How everything in the copy was left.
+    pub fn made(&self) -> impl Iterator<Item = (PathBuf, Stamp)> + use<> {
+        let all: Vec<_> = self.parts.iter().map(|p| (p.rel.clone(), p.to)).collect();
+        all.into_iter()
     }
 
     /// What speaks against removing it. Removes nothing yet.

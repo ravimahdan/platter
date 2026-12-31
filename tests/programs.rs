@@ -720,3 +720,127 @@ permitted\" >&2; exit 1; }}; {unlock} ;; mount) echo \"Mounted $3 at /media/me/S
     let e = drives::unlock("/dev/x9", &secret).unwrap_err();
     assert_eq!(e, NotOpened::Other("Not authorized to perform operation".into()));
 }
+
+/// All of a key file is the key, also a line end and what is no text.
+#[test]
+fn k10_a_key_file_unlocks_a_drive() {
+    let p = Programs::none();
+    let got = p.d.path().join("got");
+    p.add(
+        "udisksctl",
+        &format!(
+            "case \"$1\" in unlock) /bin/cat >'{}'; echo 'Unlocked /dev/x9 as /dev/x77.' ;; \
+             mount) echo \"Mounted $3 at /media/me/Safe\" ;; esac",
+            got.display()
+        ),
+    );
+    let key = p.d.path().join("a key");
+    // More than goes into a pipe at once.
+    for bytes in [b"line\n".to_vec(), vec![0, 255, 10, 13, 0], vec![7; 8 << 20]] {
+        fs::write(&key, &bytes).unwrap();
+        assert_eq!(drives::unlock_with_file("/dev/x9", &key), Ok("/media/me/Safe".into()));
+        assert!(fs::read(&got).unwrap() == bytes, "{} bytes", bytes.len());
+    }
+    assert!(!p.called("udisksctl").iter().any(|w| w.contains("a key")), "it is on the command line");
+    fs::remove_file(&got).unwrap();
+    fs::write(p.d.path().join("empty"), "").unwrap();
+    fs::File::create(p.d.path().join("huge")).unwrap().set_len((8 << 20) + 1).unwrap();
+    for (n, why) in [("empty", "empty"), ("huge", "larger"), (".", "not a file"), ("gone", "")] {
+        let r = drives::unlock_with_file("/dev/x9", &p.d.path().join(n));
+        assert!(matches!(&r, Err(NotOpened::Other(e)) if e.contains(why)), "{n}: {r:?}");
+    }
+    assert!(!got.exists(), "something else was tried");
+}
+
+/// Some names mean something else to `unrar`, which would unpack everything then.
+/// A 7z that knows RAR is asked first for these, and only for these.
+#[test]
+fn k02_odd_names_in_a_rar_archive_are_for_7z() {
+    // All of it, unless it is told a name.
+    let rar = "case $1 in lb) printf '*\\none\\n'; exit;; esac; echo all >one; for l; do :; done; \
+               [ \"$l\" = one ] || echo all >'*'; /bin/touch -d 2020-02-02 *";
+    for (knows, chosen, by) in [(true, "*", "7z"), (true, "one", "unrar"), (false, "*", "unrar")] {
+        let p = Programs::none();
+        let a = p.d.path().join("a.rar");
+        fs::write(&a, b"Rar!\x1a\x07\x01\x00").unwrap();
+        let to = p.d.path().join("to");
+        fs::create_dir(&to).unwrap();
+        let codec = if knows { " 1   D     40305 Rar5" } else { " 0  ED     30101 LZMA" };
+        p.add("7z", &format!("case $1 in i) echo '{codec}'; exit;; l) exit 2;; esac; echo 7z >'*'"));
+        p.add("unrar", rar);
+        let o = platter::core::ops::run(
+            Op::TakeOut { archive: a, names: vec![chosen.into()], to: to.clone() },
+            &Default::default(),
+            false,
+        );
+        assert!(o.errors.is_empty(), "{knows} {chosen}: {}", said(&o));
+        assert_eq!(names(&to), [chosen], "{knows}");
+        assert_eq!(text(to.join(chosen)), if by == "7z" { "7z\n" } else { "all\n" }, "{knows} {chosen}");
+    }
+}
+
+/// Whether an archive becomes suspiciously large shows in the space that is left.
+/// What others write to the drive meanwhile is not its fault.
+#[test]
+fn only_what_is_unpacked_counts_as_large() {
+    for inside in [false, true] {
+        let p = Programs::none();
+        let a = put(&p.d.path().join("a.rar"), "Rar!\x1a\x07\x01\0");
+        let (to, other) = (p.d.path().join("to"), p.d.path().join("other"));
+        fs::create_dir(&to).unwrap();
+        let big = if inside { "big".into() } else { other.display().to_string() };
+        p.add(
+            "unrar",
+            &format!(
+                "case $1 in lb) printf 'f\\nbig\\n'; exit;; esac; echo f >f; \
+                 /usr/bin/fallocate -l 1500M '{big}' || exit 9; /bin/touch -d 2020-02-02 *; /bin/sleep 0.5"
+            ),
+        );
+        let count = std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0));
+        let n = count.clone();
+        let o = asked(Op::Unpack { items: vec![a], to: to.clone(), own_folder: true }, move |q| {
+            assert!(matches!(q, platter::core::ops::Question::Huge { .. }), "{q:?}");
+            n.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            platter::core::ops::Reply::Cancel
+        });
+        assert_eq!(count.load(std::sync::atomic::Ordering::Relaxed), u32::from(inside), "{}", said(&o));
+        if !inside {
+            assert!(o.errors.is_empty() && other.exists() && !names(&to).is_empty(), "{}", said(&o));
+        }
+    }
+}
+
+/// Root gets the item that was looked at, and not whatever has its path by then.
+#[test]
+fn k07_an_item_is_given_to_another_user() {
+    use platter::core::{identity::Identity, perms};
+    let p = Programs::none();
+    let f = put(&p.d.path().join("-x y"), "x");
+    let other = put(&p.d.path().join("other"), "x");
+    let (id, me) = (Identity::at(&f).unwrap(), rustix::process::geteuid().as_raw());
+    if me == 0 {
+        return;
+    }
+    assert!(perms::set_owner(&f, &id, me).unwrap_err().contains("pkexec"));
+    // The path leads elsewhere while the password is typed.
+    let swap = format!(
+        "/bin/rm '{0}'; /bin/ln -s '{1}' '{0}'; /usr/bin/stat -L -c %i /proc/self/fd/0 >'{2}'; exec \"$@\"",
+        f.display(),
+        other.display(),
+        p.d.path().join("which").display()
+    );
+    let was = fs::metadata(&f).map(|m| std::os::unix::fs::MetadataExt::ino(&m)).unwrap();
+    p.add("pkexec", &swap);
+    assert_eq!(perms::set_owner(&f, &id, me), Ok(true));
+    assert_eq!(text(p.d.path().join("which")).trim(), was.to_string());
+    let called = p.called("pkexec");
+    assert!(called[0].starts_with('/') && called[1..] == ["--", &me.to_string(), "/proc/self/fd/0"], "{called:?}");
+    // And if it did so before, nobody is asked for anything.
+    fs::remove_file(p.log("pkexec")).unwrap();
+    assert!(perms::set_owner(&f, &id, me).unwrap_err().contains("Something else"));
+    assert!(!p.log("pkexec").exists());
+    for (code, r) in [(126, Ok(false)), (127, Err("The password was not accepted".to_string()))] {
+        p.add("pkexec", &format!("exit {code}"));
+        assert_eq!(perms::set_owner(&other, &Identity::at(&other).unwrap(), me), r);
+    }
+}

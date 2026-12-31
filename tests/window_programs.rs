@@ -55,7 +55,7 @@ fn programs() {
             "udisksctl",
             &format!(
                 "case \"$*\" in
-                 unlock*) read -r w; [ \"$w\" = right ] && echo 'Unlocked /dev/sdx3 as /dev/dm-9.' && exit
+                 unlock*) read -r w; case $w in right*) echo 'Unlocked /dev/sdx3 as /dev/dm-9.'; exit ;; esac
                  echo 'Error: GDBus.Error:org.x: Operation not permitted' >&2; exit 1 ;;
                  mount*) echo 'Mounted /dev/sdx2 at {}' ;;
                  *sdz1*) echo 'Error: GDBus.Error:org.x: target is busy' >&2; exit 1 ;; esac",
@@ -412,6 +412,29 @@ fn an_encrypted_drive_asks_for_its_password() {
     assert!(called("udisksctl", "mount -b /dev/dm-9"));
 }
 
+/// The window to choose it is another program, which gives back a picture here.
+#[test]
+fn an_encrypted_drive_can_have_a_key_file() {
+    let t = setup();
+    let d = t.path();
+    put(&d.join("a.txt"), "1");
+    let mut w = open(d);
+    w.click("Overview");
+    w.until("the drives", |w| w.sees("Open Safe"));
+    w.click("Open Safe");
+    w.until("the question", |w| w.sees("Unlock “Safe”"));
+    w.click("Use a key file…");
+    w.until("a refusal", |w| w.sees("This key file does not fit."));
+    assert!(called("zenity", "--title=Choose the key file"));
+    // The password is still there to be tried.
+    while !w.writing() {
+        w.key(NONE, Key::Tab);
+    }
+    w.write("right");
+    w.key(NONE, Key::Enter);
+    w.until("its folder", |w| w.sees("mounted here") && !w.sees("Unlock “Safe”"));
+}
+
 #[test]
 fn bookmarks_have_names() {
     let t = setup();
@@ -448,6 +471,7 @@ fn every_setting() {
         "Show folder sizes",
         "Show the preview pane",
         "Open the same folders next time",
+        "App icon in the colours of the desktop",
         "Say what a file is when I point at it",
         "Folders in this colour",
         "Title bar in the toolbar",

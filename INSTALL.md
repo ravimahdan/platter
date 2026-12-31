@@ -71,7 +71,7 @@ chmod +x Platter-0.1.0-x86_64.AppImage
 ./Platter-0.1.0-x86_64.AppImage
 ```
 
-It needs nothing installed besides the graphics driver. Where FUSE is missing, start it with `--appimage-extract-and-run`. To upgrade, replace the file. To uninstall, delete it.
+It needs nothing installed besides the graphics driver, and `udisks2` to mount and eject drives, which nearly every desktop has. Where FUSE is missing, start it with `--appimage-extract-and-run`. To upgrade, replace the file. To uninstall, delete it.
 
 ## For you only, without root
 
@@ -111,6 +111,8 @@ No package touches them, neither when upgrading nor when uninstalling. To remove
 ~/.local/state/platter
 ~/.cache/platter
 ```
+
+If you had turned on "App icon in the colours of the desktop", turn it off before you uninstall, or delete the files with the name of Platter in `~/.icons/hicolor`.
 
 Your bookmarks (`~/.config/gtk-3.0/bookmarks`), your Trash and `~/.cache/thumbnails` belong to all file managers. Leave them alone.
 

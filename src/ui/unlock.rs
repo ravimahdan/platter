@@ -7,6 +7,7 @@ use super::theme::{primary, secondary, spoken, tick_box};
 use super::{Action, App, Loc, Msg, PathBuf, thread};
 use crate::core::archive::Secret;
 use crate::core::drives::{self, NotOpened};
+use crate::core::{apps, places};
 
 pub struct Locked {
     /// The attempt whose answer it waits for.
@@ -17,12 +18,17 @@ pub struct Locked {
     password: Secret,
     show: bool,
     trouble: Option<NotOpened>,
+    /// The last attempt was with this one, and not with a password.
+    file: Option<PathBuf>,
+    /// The window to choose one is open.
+    choosing: bool,
 }
 
 impl App {
     pub(super) fn ask_to_unlock(&mut self, dev: String, name: String) {
         let password = Secret::default();
-        let l = Locked { id: 0, waiting: false, dev, name, password, show: false, trouble: None };
+        let (file, trouble) = (None, None);
+        let l = Locked { id: 0, waiting: false, dev, name, password, show: false, trouble, file, choosing: false };
         self.show(Dialog::Unlock(Box::new(l)));
     }
 
@@ -48,6 +54,41 @@ impl App {
         }
     }
 
+    /// Which key file it is to be, or why there is none.
+    pub(super) fn key_file(&mut self, dev: &str, r: Result<Option<PathBuf>, String>) {
+        let mut dialog = self.dialog.take();
+        if let Some(Dialog::Unlock(l)) = &mut dialog
+            && l.dev == dev
+        {
+            l.choosing = false;
+            match r {
+                Ok(Some(f)) if !l.waiting => {
+                    l.file = Some(f.clone());
+                    self.try_to_unlock(l, move |dev| drives::unlock_with_file(dev, &f));
+                }
+                Ok(_) => {}
+                Err(e) => (l.file, l.trouble) = (None, Some(NotOpened::Other(e))),
+            }
+        }
+        self.dialog = dialog;
+    }
+
+    fn try_to_unlock(
+        &mut self,
+        l: &mut Locked,
+        with: impl FnOnce(&str) -> Result<PathBuf, NotOpened> + Send + 'static,
+    ) {
+        if self.busy.insert(l.dev.clone()) {
+            self.next_id += 1;
+            (l.id, l.waiting, l.trouble) = (self.next_id, true, None);
+            let (out, id, dev) = (self.out.clone(), l.id, l.dev.clone());
+            thread("unlock", move || {
+                let r = with(&dev);
+                out.send(Msg::Unlocked(id, dev, r));
+            });
+        }
+    }
+
     /// `false` to close it.
     pub(super) fn ask_drive_password(&mut self, ui: &mut Ui, l: &mut Locked, enter: bool) -> bool {
         let t = self.t;
@@ -69,13 +110,27 @@ impl App {
                     );
                     focus_new(ui, &r, "");
                 });
-            tick_box(ui, t, &mut l.show, "Show what I type");
+            ui.horizontal(|ui| {
+                ui.set_min_height(30.0); // Of the button, so that both are in line.
+                tick_box(ui, t, &mut l.show, "Show what I type");
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.add_enabled_ui(!l.choosing, |ui| secondary(ui, "Use a key file…").clicked()).inner {
+                        l.choosing = true;
+                        let (out, dev) = (self.out.clone(), l.dev.clone());
+                        thread("key-file", move || {
+                            let r = apps::pick_file("the key file", places::home());
+                            out.send(Msg::KeyFile(dev, r));
+                        });
+                    }
+                });
+            });
         });
         if l.password != before {
             l.trouble = None;
         }
         let said = match &l.trouble {
             _ if l.waiting => Some(("Unlocking…", t.dim)),
+            Some(NotOpened::Password) if l.file.is_some() => Some(("This key file does not fit.", t.crit)),
             Some(NotOpened::Password) => Some(("This password does not fit.", t.crit)),
             Some(NotOpened::Other(e)) => Some((e.as_str(), t.crit)),
             None => None,
@@ -92,14 +147,10 @@ impl App {
             go = ready && (clicked || enter);
             keep = !secondary(ui, "Cancel").clicked();
         });
-        if go && self.busy.insert(l.dev.clone()) {
-            self.next_id += 1;
-            (l.id, l.waiting, l.trouble) = (self.next_id, true, None);
-            let (out, id, dev, password) = (self.out.clone(), l.id, l.dev.clone(), l.password.clone());
-            thread("unlock", move || {
-                let r = drives::unlock(&dev, &password);
-                out.send(Msg::Unlocked(id, dev, r));
-            });
+        if go {
+            let password = l.password.clone();
+            l.file = None;
+            self.try_to_unlock(l, move |dev| drives::unlock(dev, &password));
         }
         keep
     }

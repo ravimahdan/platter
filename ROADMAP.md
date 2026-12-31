@@ -11,19 +11,18 @@ What may come, roughly in this order. There are no dates. Safety of files comes 
 
 ## Before version 1.0
 
-* More people using it, on more desktops. See the open fields in the [compatibility matrix](docs/COMPATIBILITY_MATRIX.md): Wayland on GNOME and KDE Plasma, ARM computers, very large drives.
+* More people using it, on more desktops. See the open fields in the [compatibility matrix](docs/COMPATIBILITY_MATRIX.md): a real session with Wayland on GNOME and KDE Plasma, ARM computers, very large drives.
 * A screen reader, with a person who uses one.
 * 95 % coverage of the work on files.
 * Texts that can be translated, see [docs/TRANSLATING.md](docs/TRANSLATING.md).
-* Dragging files into other programs, and pasting them as files there on GNOME with Wayland too.
 
 ## Later
 
 * A list of folders that were used lately.
-* Unlocking encrypted drives with a key file.
+* On Wayland: dragging files out of the window with a finger on a touch screen.
+* Unlocking drives of VeraCrypt.
 * Finding servers in the network by itself, so that nobody has to know the address.
 * Being found as `org.freedesktop.FileManager1`, so that "Show in folder" in other apps opens Platter. Only if the user asks for it, as only one program can have that name.
-* Changing the owner of files.
 * Tags, and searching by contents, size and date.
 * Comparing two folders.
 * Volumes of archives that are split into several files.

@@ -48,6 +48,24 @@ pub fn group(gid: u32) -> Arc<str> {
     })
 }
 
+/// The people who have an account here, and root. Read from the file, as a server
+/// with accounts might know thousands, or not answer.
+pub fn people() -> Vec<(u32, Arc<str>)> {
+    people_in(&std::fs::read_to_string("/etc/passwd").unwrap_or_default())
+}
+
+fn people_in(passwd: &str) -> Vec<(u32, Arc<str>)> {
+    let one = |l: &str| {
+        let mut f = l.split(':');
+        let (name, uid) = (f.next()?, f.nth(1)?.parse::<u32>().ok()?);
+        // The others are for services.
+        (uid == 0 || (1000..60_000).contains(&uid)).then(|| (uid, name.into()))
+    };
+    let mut v: Vec<(u32, Arc<str>)> = passwd.lines().filter_map(one).collect();
+    v.sort_by(|a, b| a.1.cmp(&b.1));
+    v
+}
+
 /// The groups this user is in, which are those a file can be given to.
 pub fn mine() -> Vec<(u32, Arc<str>)> {
     let mut v: Vec<u32> = rustix::process::getgroups().unwrap_or_default().into_iter().map(|g| g.as_raw()).collect();
@@ -62,6 +80,14 @@ pub fn mine() -> Vec<(u32, Arc<str>)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn people_and_not_services() {
+        let v = people_in(
+            "root:x:0:0::/root:/bin/sh\nmail:x:8:8::/:\nzoe:x:1001:1001::/:\nadam:x:1000:1000::/:\nnobody:x:65534:1::/:\nbad\n",
+        );
+        assert_eq!(v.iter().map(|p| (p.0, &*p.1)).collect::<Vec<_>>(), [(1000, "adam"), (0, "root"), (1001, "zoe")]);
+    }
 
     #[test]
     fn root_has_a_name_and_strangers_a_number() {

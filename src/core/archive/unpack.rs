@@ -202,9 +202,10 @@ impl<'a> Unpacker<'a> {
     /// Begin with a new folder in `to`.
     fn new(archive: &'a Path, only: Option<Only>, to: &Path, progress: &'a Progress, packed: u64) -> io::Result<Self> {
         let root = temp_name(&to.join("x"));
+        let mut copies = Copies::default();
+        copies.soon(&root);
         fs::DirBuilder::new().mode(0o700).create(&root)?;
         let is = Stamp::at(&root)?;
-        let mut copies = Copies::default();
         let name = archive.file_name().unwrap_or_default().to_string_lossy().into_owned();
         copies.begun(&root, is, OsStr::new(stem(&name)), None);
         Ok(Self {
@@ -923,6 +924,13 @@ impl<'a> Unpacker<'a> {
                 tools.push(("unrar", vec!["x", "-y", "-o-", "-ol-", "-idq"]));
             }
         }
+        // `unrar` would unpack all of it for some names, and 7z only what is chosen.
+        let odd = rar && names.is_none() && self.only.as_ref().is_some_and(|o| !names_for_7z(o).is_empty());
+        let first = seven.iter().position(|(p, _)| odd && knows_rar(p));
+        let mut seven = Vec::from(seven);
+        if let Some(k) = first {
+            tools.insert(0, seven.remove(k));
+        }
         tools.extend(seven);
         tools.push(("bsdtar", vec!["-x", "--no-same-owner", "--no-same-permissions", "-f"]));
         let path = std::path::absolute(self.archive).unwrap_or_else(|_| self.archive.into());
@@ -966,7 +974,7 @@ impl<'a> Unpacker<'a> {
             }
             // How much it says is up to it, so progress is not known.
             self.progress.total_bytes.store(0, Relaxed);
-            let free = drives::usage(&self.root).map(|u| u.free);
+            let mut free = drives::usage(&self.root).map(|u| u.free);
             let mut last = Vec::new();
             let status = loop {
                 match child.try_wait() {
@@ -982,7 +990,14 @@ impl<'a> Unpacker<'a> {
                 }
                 let now = drives::usage(&self.root).map(|u| u.free);
                 self.unpacked = free.zip(now).map_or(0, |(a, b)| a.saturating_sub(b));
-                let suspicious = self.unpacked > LARGE && self.unpacked / SUSPICIOUS > self.packed && !self.large_ok;
+                let large = |n: u64| n > LARGE && n / SUSPICIOUS > self.packed;
+                let mut suspicious = large(self.unpacked) && !self.large_ok;
+                // Others write to this drive as well. So count before asking.
+                if suspicious && let Some(n) = size_on_drive(&self.root) {
+                    suspicious = large(n);
+                    self.unpacked = n;
+                    free = now.map(|now| now.saturating_add(n));
+                }
                 if self.progress.pause.load(Relaxed) || self.progress.cancel.load(Relaxed) || suspicious {
                     let _ = proc::signal(&child, rustix::process::Signal::STOP);
                     let r = if suspicious { self.ask_if_large() } else { Ok(()) };
@@ -1152,6 +1167,35 @@ fn names_for_7z(only: &Only) -> Vec<String> {
     }
     // `*` in a name is just a letter: `-spd`.
     ["-spd".to_string()].into_iter().chain(all().map(|n| format!("-i!{n}"))).collect()
+}
+
+/// How much room everything in a folder takes up. `None` if not all of it can be
+/// looked at.
+fn size_on_drive(top: &Path) -> Option<u64> {
+    let mut n = 0u64;
+    let mut todo = vec![top.to_path_buf()];
+    while let Some(d) = todo.pop() {
+        for e in fs::read_dir(&d).ok()? {
+            // What it only had for a moment is gone again.
+            let e = e.ok()?;
+            let m = match e.metadata() {
+                Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
+                r => r.ok()?,
+            };
+            n = n.saturating_add(m.blocks().saturating_mul(512));
+            if m.is_dir() {
+                todo.push(e.path());
+            }
+        }
+    }
+    Some(n)
+}
+
+/// Can this 7z unpack RAR? Many systems have it without that, and then it leaves
+/// empty files behind.
+fn knows_rar(program: &str) -> bool {
+    let said = proc::run(Command::new(program).arg("i"), proc::SHORT);
+    said.is_ok_and(|s| s.text().lines().any(|l| l.contains(" 40305 ") && l.trim_end().ends_with("Rar5")))
 }
 
 /// The same for `unrar`. It knows no way to say that `*` is just a letter.

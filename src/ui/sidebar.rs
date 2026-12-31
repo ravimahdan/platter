@@ -60,6 +60,10 @@ const FOLDERS: &str = "folders";
 /// Where the picture and the name of a line go.
 const ICON: f32 = 19.0;
 const NAME: f32 = 36.0;
+/// This much of the right side belongs to the edge that can be pulled. The scroll
+/// bar is beside it, and ends where the lines do.
+pub(super) const EDGE: f32 = 3.0;
+const BAR: f32 = 5.0;
 /// Where the branch of a volume ends and its line begins.
 const TREE: f32 = 30.0;
 
@@ -88,15 +92,22 @@ impl App {
             let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 42.0), Sense::hover());
             self.window_buttons(ui, r.min.x + 12.0, &left, false, r.min.y + 25.0);
         }
-        egui::ScrollArea::vertical().id_salt("sidebar").auto_shrink(false).show(ui, |ui| {
-            ui.add_space(12.0);
-            let here = self.tab().loc.clone();
-            let r = self.side_line(ui, 0.0, "Overview", here == Loc::Overview, false);
-            self.side_glyph(ui, &r, ph::CHART_DONUT, here == Loc::Overview);
-            self.side_events(ui, &r, Loc::Overview);
-            r.context_menu(|ui| self.place_menu(ui, &Loc::Overview));
-            beside(&r, "Every drive, and how full it is");
+        // The first line stays beside the toolbar. The others scroll below it, and
+        // not through the title bar and the round corner of the window.
+        ui.add_space(12.0);
+        let here = self.tab().loc.clone();
+        let r = self.side_line(ui, 0.0, "Overview", here == Loc::Overview, false);
+        self.side_glyph(ui, &r, ph::CHART_DONUT, here == Loc::Overview);
+        self.side_events(ui, &r, Loc::Overview);
+        r.context_menu(|ui| self.place_menu(ui, &Loc::Overview));
+        beside(&r, "Every drive, and how full it is");
+        // As far down as the toolbar goes.
+        ui.add_space(8.0);
+        let line = ui.cursor().min.y;
 
+        let scroll = &mut ui.spacing_mut().scroll;
+        (scroll.bar_width, scroll.bar_outer_margin) = (BAR, EDGE);
+        let list = egui::ScrollArea::vertical().id_salt("sidebar").auto_shrink(false).show(ui, |ui| {
             if self.side_head(ui, "places", "Places") {
                 for p in self.places.clone() {
                     let on = here.folder() == Some(&p.path);
@@ -138,6 +149,10 @@ impl App {
                 }
             }
         });
+        if list.state.clamped_offset().y > 0.5 {
+            // Something is hidden above.
+            ui.painter().hline(ui.max_rect().x_range(), line, Stroke::new(1.0, self.t.seam()));
+        }
     }
 
     // --------------------------------------------------------------- pieces
@@ -763,8 +778,25 @@ impl App {
         }
         let p = ui.painter();
         let (track, pale) = t.on_selected();
-        let n = text(p, pos2(end, y), Align2::RIGHT_CENTER, &note, font(11.0), if on { pale } else { t.dim });
-        elided(p, pos2(x, y), n.min.x - x - 6.0, &v.name, font(13.0), if v.mount.is_some() { t.text } else { t.dim });
+        // The name comes first. How much is free is in the bar and the tip as well.
+        let name = super::theme::width(p, &v.name, font(13.0));
+        let fits = |s: &str| super::theme::width(p, s, font(11.0)) + name + 6.0 <= end - x;
+        let short = used.map(|u| fmt::bytes(u.free)).unwrap_or_default();
+        let said = match used {
+            Some(_) if busy || fits(&note) => note.as_str(),
+            Some(_) if fits(&short) => &short,
+            Some(_) => "",
+            None => &note,
+        };
+        let n = text(p, pos2(end, y), Align2::RIGHT_CENTER, said, font(11.0), if on { pale } else { t.dim });
+        elided(
+            p,
+            pos2(x, y),
+            n.min.x - x - if said.is_empty() { 0.0 } else { 6.0 },
+            &v.name,
+            font(13.0),
+            if v.mount.is_some() { t.text } else { t.dim },
+        );
         if let Some(u) = used {
             let bar = Rect::from_min_max(pos2(x, r.min.y + 28.0), pos2(end, r.min.y + 32.0));
             let (fill, usual) = t.meter(level(u.fraction()));

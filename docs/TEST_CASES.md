@@ -14,6 +14,7 @@ These are the cases that matter for users. There are more tests for details of t
 | E4 | up to 100,000 files, at most 2 GB of memory |
 | E5 | a file system of 4 MB in memory |
 | E6 | a disc image, mounted through `udisks2` |
+| E7 | GNOME, KDE and Sway with Wayland on virtual screens, in containers |
 
 The name of a test says where it is: `safety::…` is in `tests/safety.rs`, `jobs::…` in `src/core/jobs.rs`. `cargo test NAME` runs one alone.
 
@@ -38,6 +39,9 @@ The name of a test says where it is: `safety::…` is in `tests/safety.rs`, `job
 | COPY-P06 | an X server of its own | Copy and cut files, paste them in another program, and the other way round; also 60,000 at once | They arrive as files, and cut stays cut | as expected | E1 | auto | passed | `clipboard::other_programs_understand_it` |
 | COPY-P08 | window on an X server of its own | Another program offers files, but no text; Ctrl+V | Pasted once V comes up; a typed "v", or a V that went down in another window, pastes nothing | as expected | E1 | auto, and once in a real window | passed | `keys::ctrl_v_without_any_text_is_noticed_once_v_comes_up`, `keys::a_v_that_went_down_elsewhere_pastes_nothing` |
 | COPY-P07 | an X server of its own | Copy files, then end the program | The desktop is asked to keep them | as expected | E1 | auto | passed | `clipboard::it_is_handed_over_at_the_end` |
+| COPY-P09 | an X server of its own | Drag files over another program and back, let go, let go where they are not wanted, Escape | Only what is let go over a window that wants them arrives, as a copy; nothing goes into our window below it | as expected | E1 | auto, and once with a GTK program | passed | `dragout::files_go_to_the_window_under_the_pointer` |
+| COPY-P10 | GNOME, KDE, Sway | Drag a file into another program; out, back and into a folder; let go outside; Escape; from another program into the window, also after the focus has changed often | It arrives where it is let go, once; otherwise nothing happens, and the next drag works | as expected | E7 | auto, with a GTK program | passed | `scripts/test-wayland.sh` |
+| COPY-P11 | GNOME, KDE, Sway | Copy and cut files, paste them in another program, and the other way round | They arrive as files, and always the last ones that were copied | as expected | E7 | auto, with a GTK program | passed | `scripts/test-wayland.sh` |
 
 ## MOVE: Cut and move
 
@@ -48,6 +52,9 @@ The name of a test says where it is: `safety::…` is in `tests/safety.rs`, `job
 | MOVE-B01 | empty folder | Move into the folder it is in, through a link, with "Replace" | Nothing happens; the item stays | as expected | E1 | auto | passed | `safety::f02_the_same_folder_through_a_link` |
 | MOVE-B02 | empty folder | 128 random trees moved or copied onto each other with every answer | No contents are ever lost, and Undo goes back | as expected | E1 | auto | passed | `properties::nothing_is_lost` |
 | MOVE-C01 | empty folder | Stop a move to another drive | Every file is whole in at least one of the two places | as expected | E1 | auto | passed | `safety::stopping_at_any_moment_leaves_nothing_half_done` |
+| MOVE-C02 | two drives | Stop while the copy is compared | The copy is gone, the original whole | as expected | E1 | auto | passed | `file_ops::stopping_at_the_very_end` |
+| MOVE-C03 | two drives | The same, while something is written to either of them | Nothing that was written is lost | as expected | E1 | auto | passed | `file_ops::stopping_at_the_very_end_takes_nothing_from_others` |
+| MOVE-C04 | two drives | Killed while the copy goes again | The original or the copy is whole; nothing half done after the next start | as expected | E1 | auto | passed | `faults::k50_killed_while_a_copy_is_taken_back` |
 
 ## CONF: A name that is taken
 
@@ -148,6 +155,8 @@ The name of a test says where it is: `safety::…` is in `tests/safety.rs`, `job
 | UNPACK-C03 | empty folder | Stop while taking out files; try again | Nothing is left; the second try works | as expected | E1 | auto | passed | `archives::taking_out_can_be_stopped_and_tried_again` |
 | UNPACK-C02 | empty folder | Stop another program that unpacks | It ends, with all it started | as expected | E1 | auto | passed | `programs::another_program_can_be_stopped` |
 | UNPACK-P08 | empty folder | Single files out of a RAR archive with the real `unrar` | Only these, also with odd names | as expected | E1 | auto | passed | `archives::single_files_out_of_a_rar_archive` |
+| UNPACK-P09 | programs that only pretend | A RAR archive, a chosen name like `*` | 7-Zip is asked first if it knows RAR | as expected | E1 | auto | passed | `programs::k02_odd_names_in_a_rar_archive_are_for_7z` |
+| UNPACK-B08 | programs that only pretend | Another program fills the drive while a small archive is unpacked | No question about its size | as expected | E1 | auto | passed | `programs::only_what_is_unpacked_counts_as_large` |
 | UNPACK-B07 | empty folder | A compressed TAR without the mark at its end | Whole; if it is cut off, that is said | as expected | E1 | auto | passed | `archives::a_compressed_tar_without_the_mark_at_its_end` |
 
 ## JOBS: Progress, pause, stop, queue
@@ -173,6 +182,7 @@ The name of a test says where it is: `safety::…` is in `tests/safety.rs`, `job
 |---|---|---|---|---|---|---|---|---|
 | SAFE-P01 | empty folder | A panic in a part of the app | Costs that one picture or job, not the app | as expected | E1 | auto | passed | `sync::a_panic_costs_one_file` |
 | SAFE-P02 | empty folder | Log what went wrong | Without names of files | as expected | E1 | auto | passed | `log::stamps` |
+| SAFE-C01 | two drives | Killed right after a hidden file was made | Nothing is left after the next start | as expected | E1 | auto | passed | `faults::k41_killed_right_after_something_was_made` |
 | SAFE-S01 | files in a sandbox | Clicks, keys and text at random, in 8 windows, while another program changes the folders | No panic, no file lost | as expected | E3 | auto | passed | `monkey::random_use` |
 | SAFE-S02 | many files | 400 rounds of tabs, folders and searches in the window | Memory does not grow | as expected | E4 | auto | passed | `stress::hundreds_of_rounds_do_not_add_up` |
 
@@ -199,6 +209,7 @@ The name of a test says where it is: `safety::…` is in `tests/safety.rs`, `job
 | WIN-P04 | empty folder | The selection after the folder is read again | Stays | as expected | E1 | auto | passed | `tab::selection_survives_a_reload` |
 | WIN-P05 | window on an empty folder | Arrows and renaming in compact and tiles | Across and down, as it looks | as expected | E2 | auto | passed | `ui::the_arrows_walk_through_compact_and_tiles` |
 | WIN-P06 | empty folder | Open a place that a window shows already | That window is asked to come forward; one that is gone does not matter | as expected | E1 | auto | passed | `single::only_the_window_that_shows_it_answers` |
+| WIN-P07 | GNOME, KDE, and Sway set to allow it | Another program starts Platter for a folder that a window shows already | That window comes to the front, no second one opens | as expected | E7 | auto | passed | `scripts/test-wayland.sh`, `single::the_word_of_the_desktop_arrives` |
 
 ## FIND: Filter, search, sort
 
@@ -240,6 +251,8 @@ The name of a test says where it is: `safety::…` is in `tests/safety.rs`, `job
 | DRIVE-P03 | window on an empty folder | The overview and its menus | Every entry can be reached | as expected | E2 | auto | passed | `ui::the_overview_and_its_menus` |
 | DRIVE-B01 | empty folder | Names with spaces, reserved blocks, system partitions | Read correctly | as expected | E1 | auto | passed | `drives::mountinfo_with_spaces_and_optional_fields` |
 | DRIVE-P04 | window on an empty folder | Unlock an encrypted drive (made-up) | It asks for the password, then shows the folder | as expected | E2 | auto | passed | `window_programs::an_encrypted_drive_asks_for_its_password` |
+| DRIVE-P05 | programs that only pretend; window on an empty folder | Unlock an encrypted drive with a key file; with one that is empty, too large or no file | The whole file is the key; the others are refused with a reason | as expected | E1, E2 | auto | passed | `programs::k10_a_key_file_unlocks_a_drive`, `window_programs::an_encrypted_drive_can_have_a_key_file` |
+| DRIVE-P06 | disc image with LUKS | A wrong key file, a wrong password, the right key file | Refused twice, then open | as expected | E6 | by hand, in a virtual machine | passed | `mount::a_real_encrypted_drive_opens_with_its_key_file` |
 
 ## SPACE: What is using the space
 
@@ -254,6 +267,7 @@ The name of a test says where it is: `safety::…` is in `tests/safety.rs`, `job
 |---|---|---|---|---|---|---|---|---|
 | PROPS-P01 | window on an empty folder | Change rights in the window, then undo | Changed, then as before | as expected | E2 | auto | passed | `ui::properties_change_rights` |
 | PROPS-P02 | empty folder | For everything inside | Folders stay open to their owner | as expected | E1 | auto | passed | `file_ops::rights_for_everything_inside` |
+| PROPS-P03 | programs that only pretend | Give an item to another user; close the question for the password; another item in its place | Only the item that was looked at | as expected | E1 | auto | passed | `programs::k07_an_item_is_given_to_another_user` |
 
 ## SIDE: Sidebar and bookmarks
 
@@ -262,6 +276,7 @@ The name of a test says where it is: `safety::…` is in `tests/safety.rs`, `job
 | SIDE-P01 | window on an empty folder | Add, rename, move and remove bookmarks | Kept, and seen by other file managers | as expected | E2 | auto | passed | `window_programs::bookmarks_have_names` |
 | SIDE-P02 | window on an empty folder | The tree of folders | Follows the open folder, folds, shows new folders | as expected | E2 | auto | passed | `ui::the_tree_follows_the_open_folder` |
 | SIDE-P03 | window on an empty folder | Connect to a server without GVfs | Says what is missing | as expected | E2 | auto | passed | `ui::a_server_is_asked_for` |
+| SIDE-P04 | window on an empty folder | Scroll the sidebar at 100, 130 and 200 % | "Overview" stays, the rest goes below the toolbar | as expected | E2 | auto | passed | `ui::the_sidebar_scrolls_below_the_toolbar` |
 | SIDE-B01 | empty folder | Add the same twice | Once | as expected | E1 | auto | passed | `bookmarks::adds_reorders_and_never_repeats` |
 
 ## SET: Settings, themes, dates
@@ -273,6 +288,8 @@ The name of a test says where it is: `safety::…` is in `tests/safety.rs`, `job
 | SET-P03 | empty folder | All 14 themes and 16 accent colours | Words have at least 4.5 : 1 of contrast | as expected | E1 | auto | passed | `theme::the_themes_that_come_with_it_are_readable` |
 | SET-B01 | empty folder | A desktop theme with odd colours | Still readable | as expected | E1 | auto | passed | `theme::any_palette_stays_readable` |
 | SET-P04 | empty folder | Every date style, 12 and 24 hours | As the language or the setting says | as expected | E1 | auto | passed | `dates::every_style` |
+| SET-P05 | window without a folder | Begin with Home | A new window and a new tab show Home | as expected | E2 | auto | passed | `ui::it_can_begin_in_home` |
+| SET-B02 | empty folder | The app icon in the colours of the desktop, on and off | Only our own icon files are replaced and removed | as expected | E1 | auto | passed | `appicon::only_our_own_files_are_replaced_and_removed` |
 
 ## MENU: Own entries in the right-click menu
 

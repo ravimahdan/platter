@@ -14,6 +14,7 @@ use super::theme::{bold, elided, font, level, meter, secondary, text, tick_box};
 use super::{Action, App, Msg, Sender, thread};
 use crate::core::apps::{self, App as Program};
 use crate::core::drives::Usage;
+use crate::core::identity::Identity;
 use crate::core::kinds::{Class, classify, describe};
 use crate::core::perms::{self, Who};
 use crate::core::sync::lock;
@@ -28,6 +29,8 @@ enum Page {
 }
 
 pub struct Meta {
+    /// Which one was looked at.
+    id: Identity,
     dir: bool,
     mode: u32,
     uid: u32,
@@ -110,6 +113,7 @@ fn look(one: &Path) -> (Option<Meta>, Option<(PathBuf, Usage)>) {
             .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
             .map_or(0, |d| d.as_secs() as i64);
         Some(Meta {
+            id: Identity::of(&m),
             dir: m.is_dir(),
             mode: m.mode() & 0o7777,
             uid: m.uid(),
@@ -393,7 +397,25 @@ impl App {
         };
         let mut mode = m.mode;
         row(ui, "Owner", &mut |ui| {
-            drop(ui.label(if m.uid == me { format!("{owner} (you)") } else { owner.to_string() }))
+            let named = |uid: u32, n: &str| if uid == me { format!("{n} (you)") } else { n.to_string() };
+            let mut people = users::people();
+            for uid in [me, m.uid] {
+                if !people.iter().any(|p| p.0 == uid) {
+                    people.insert(0, (uid, users::user(uid)));
+                }
+            }
+            let now = named(m.uid, &owner);
+            let list = egui::ComboBox::from_id_salt("owner").selected_text(&now).width(230.0).show_ui(ui, |ui| {
+                for (uid, n) in &people {
+                    if ui.selectable_label(*uid == m.uid, named(*uid, n)).clicked() && *uid != m.uid {
+                        acts.push(Action::SetOwner(f.into(), m.id, *uid));
+                    }
+                }
+                if !self.is_root {
+                    ui.label(RichText::new("Your password is asked for each time.").color(t.dim).size(11.5));
+                }
+            });
+            super::theme::named_list(&list.response, "Owner", &now);
         });
         ui.add_enabled_ui(mine, |ui| {
             for (who, name) in [(Who::Owner, "may"), (Who::Group, "may"), (Who::Others, "Everyone else")] {

@@ -14,7 +14,8 @@ Platter, a drive-first file manager
 
 Usage: platter [options] [folder, file or address of a server]
 
-Without a folder it opens on your drives. A file is shown in its folder.
+Without a folder it opens on your drives, or in Home if you chose that in the
+settings. A file is shown in its folder.
 
 Options:
       --home        Open your home folder

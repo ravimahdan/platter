@@ -6,9 +6,9 @@
 //! and whoever pastes takes the one it likes best. The files themselves never go
 //! through here, only where they are.
 //!
-//! On Wayland that needs an extension that lets a program at the clipboard
-//! without its window (`ext-data-control` or `wlr-data-control`). KDE and many
-//! others have it, GNOME does not. There it stays at the text.
+//! On Wayland there is an extension that lets a program at the clipboard without
+//! its window (`ext-data-control` or `wlr-data-control`). KDE and many others have
+//! it, GNOME does not. There it goes by way of our window (`ui/wayland.rs`).
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -27,12 +27,13 @@ use x11rb::protocol::xproto::{
 use x11rb::rust_connection::RustConnection;
 use x11rb::wrapper::ConnectionExt as _;
 
+use super::wayland::{Link, MARK};
 use crate::core::trash;
 
 /// What GNOME, Cinnamon, MATE and Xfce use. The first line is `copy` or `cut`.
 const GNOME: &str = "x-special/gnome-copied-files";
 /// What everybody knows. It does not say whether something was cut.
-const LIST: &str = "text/uri-list";
+pub(super) const LIST: &str = "text/uri-list";
 /// So KDE says that.
 const KDE_CUT: &str = "application/x-kde-cutselection";
 
@@ -53,8 +54,9 @@ impl Files {
         self.items.iter().map(|p| format!("file://{}", trash::encode(p)))
     }
 
-    /// The forms it is offered in, with the text for everybody else.
-    fn forms(&self, text: &str) -> Vec<(&'static str, Vec<u8>)> {
+    /// The forms it is offered in, with the text for everybody else. `way`: on
+    /// Wayland, where nobody says who has put something there.
+    fn forms(&self, text: &str, way: bool) -> Vec<(&'static str, Vec<u8>)> {
         let how = if self.cut { "cut" } else { "copy" };
         let gnome = std::iter::once(how.to_string()).chain(self.addresses()).collect::<Vec<_>>().join("\n");
         let list: String = self.addresses().map(|a| a + "\r\n").collect();
@@ -62,12 +64,22 @@ impl Files {
         if self.cut {
             all.push((KDE_CUT, b"1".to_vec()));
         }
+        if way {
+            all.push((MARK.as_str(), b"1".to_vec()));
+        }
         all.extend(["UTF8_STRING", "text/plain;charset=utf-8", "text/plain"].map(|t| (t, text.as_bytes().to_vec())));
         all
     }
 
+    /// The forms for a program that files are dropped on. It only ever gets a
+    /// copy, so there is nothing to say about cutting.
+    pub(super) fn dragged(&self) -> Vec<(&'static str, Vec<u8>)> {
+        let text = self.items.iter().map(|p| p.to_string_lossy()).collect::<Vec<_>>().join("\n");
+        self.forms(&text, false).into_iter().filter(|f| f.0 != GNOME && f.0 != KDE_CUT).collect()
+    }
+
     /// Read what another program has put there.
-    fn read(gnome: Option<&[u8]>, list: Option<&[u8]>, kde: Option<&[u8]>) -> Option<Self> {
+    pub(super) fn read(gnome: Option<&[u8]>, list: Option<&[u8]>, kde: Option<&[u8]>) -> Option<Self> {
         let (mut cut, mut of) = (kde.is_some_and(|k| k.first() == Some(&b'1')), list);
         if let Some((how, rest)) = gnome.map(|g| {
             let at = g.iter().position(|b| *b == b'\n').unwrap_or(g.len());
@@ -95,7 +107,7 @@ fn local(address: &str) -> Option<PathBuf> {
 }
 
 x11rb::atom_manager! {
-    Atoms: AtomsCookie {
+    pub(super) Atoms: AtomsCookie {
         CLIPBOARD,
         CLIPBOARD_MANAGER,
         SAVE_TARGETS,
@@ -110,14 +122,14 @@ x11rb::atom_manager! {
 }
 
 /// An own connection with a window that nobody sees.
-struct Desk {
-    conn: RustConnection,
-    me: u32,
-    a: Atoms,
+pub(super) struct Desk {
+    pub conn: RustConnection,
+    pub me: u32,
+    pub a: Atoms,
 }
 
 impl Desk {
-    fn new() -> Option<Self> {
+    pub fn new() -> Option<Self> {
         let (conn, screen) = x11rb::connect(None).ok()?;
         let a = Atoms::new(&conn).ok()?.reply().ok()?;
         let me = conn.generate_id().ok()?;
@@ -127,13 +139,13 @@ impl Desk {
         Some(Self { conn, me, a })
     }
 
-    fn atom(&self, name: &str) -> Option<Atom> {
+    pub fn atom(&self, name: &str) -> Option<Atom> {
         Some(self.conn.intern_atom(false, name.as_bytes()).ok()?.reply().ok()?.atom)
     }
 
     /// The next event, or `None` if there was none for so long, or `wake` became
     /// ready.
-    fn next(&self, until: Option<Instant>, wake: Option<&rustix::fd::OwnedFd>) -> Result<Option<Event>, ()> {
+    pub fn next(&self, until: Option<Instant>, wake: Option<&rustix::fd::OwnedFd>) -> Result<Option<Event>, ()> {
         loop {
             self.conn.flush().map_err(drop)?;
             if let Some(e) = self.conn.poll_for_event().map_err(drop)? {
@@ -162,7 +174,7 @@ impl Desk {
     }
 
     /// The time of the X server, which it only tells with an event.
-    fn time(&self) -> Option<u32> {
+    pub fn time(&self) -> Option<u32> {
         self.conn.change_property8(PropMode::APPEND, self.me, self.a.PLATTER_FILES, AtomEnum::STRING, &[]).ok()?;
         let until = Instant::now() + PATIENCE;
         loop {
@@ -241,11 +253,11 @@ impl Desk {
         sent.is_ok_and(|s| s.check().is_ok())
     }
 
-    fn answer(&self, o: Option<&Offer>, e: SelectionRequestEvent) {
+    pub fn answer(&self, o: Option<&Offer>, e: SelectionRequestEvent) {
         let (c, a) = (&self.conn, &self.a);
         // Very old programs leave out where they want it.
         let place = if e.property == x11rb::NONE { e.target } else { e.property };
-        let done = o.filter(|_| e.selection == a.CLIPBOARD).is_some_and(|o| {
+        let done = o.filter(|o| e.selection == o.selection).is_some_and(|o| {
             if e.target != a.MULTIPLE {
                 return self.give(o, e.requestor, e.target, place);
             }
@@ -292,9 +304,10 @@ impl Desk {
 }
 
 /// What we have on the clipboard.
-struct Offer {
-    forms: Vec<(Atom, Vec<u8>)>,
-    since: u32,
+pub(super) struct Offer {
+    pub selection: Atom,
+    pub forms: Vec<(Atom, Vec<u8>)>,
+    pub since: u32,
 }
 
 enum Order {
@@ -353,9 +366,9 @@ fn own(d: &Desk, orders: &Receiver<Order>, wake: &rustix::fd::OwnedFd, ours: &At
     loop {
         match orders.try_recv() {
             Ok(Order::Offer(f, text)) => {
-                let forms = f.forms(&text).into_iter().filter_map(|(n, b)| Some((d.atom(n)?, b))).collect();
+                let forms = f.forms(&text, false).into_iter().filter_map(|(n, b)| Some((d.atom(n)?, b))).collect();
                 let since = d.time().unwrap_or(x11rb::CURRENT_TIME);
-                offer = Some(Offer { forms, since });
+                offer = Some(Offer { selection: d.a.CLIPBOARD, forms, since });
                 let set = d.conn.set_selection_owner(d.me, d.a.CLIPBOARD, since).is_ok_and(|c| c.check().is_ok());
                 let owner = || d.conn.get_selection_owner(d.a.CLIPBOARD).ok()?.reply().ok().map(|r| r.owner);
                 if !set || owner() != Some(d.me) {
@@ -415,22 +428,26 @@ fn read_x11() -> Option<Files> {
 
 fn offer_wayland(f: &Files, text: &str) -> bool {
     use wl_clipboard_rs::copy::{MimeSource, MimeType, Options, Source};
-    let all = f.forms(text).into_iter().filter(|(n, _)| n.contains('/'));
+    let all = f.forms(text, true).into_iter().filter(|(n, _)| n.contains('/'));
     let all = all.map(|(n, b)| MimeSource { source: Source::Bytes(b.into()), mime_type: MimeType::Specific(n.into()) });
     match Options::new().copy_multi(all.collect()) {
         Ok(()) => true,
         Err(e) => {
-            log::info!("files go to the clipboard as text only: {e}");
+            log::info!("files cannot go to the clipboard without the window: {e}");
             false
         }
     }
 }
 
-fn read_wayland() -> Option<Files> {
+fn read_wayland(way: Option<&Link>) -> Option<Files> {
     use std::io::Read;
+    use wl_clipboard_rs::paste::Error::{MissingProtocol, NoSeats};
     use wl_clipboard_rs::paste::{ClipboardType, MimeType, Seat, get_contents};
     let get = |n: &str| {
-        let (pipe, _) = get_contents(ClipboardType::Regular, Seat::Unspecified, MimeType::Specific(n)).ok()?;
+        let (pipe, _) = match get_contents(ClipboardType::Regular, Seat::Unspecified, MimeType::Specific(n)) {
+            Err(MissingProtocol { .. } | NoSeats) => return way?.take(n, PATIENCE),
+            r => r.ok()?,
+        };
         crate::core::sync::within(PATIENCE, move || {
             let mut b = Vec::new();
             pipe.take(MOST as u64).read_to_end(&mut b).ok().map(|_| b)
@@ -455,18 +472,18 @@ enum Kind {
     #[default]
     Text,
     X11(Owner),
-    Wayland,
+    Wayland(Option<Arc<Link>>),
 }
 
 /// Reads the clipboard. It can take a moment, so that is for a thread.
-pub type Reader = fn() -> Option<Files>;
+pub type Reader = Box<dyn Fn() -> Option<Files> + Send>;
 
 impl Clipboard {
     /// The one that belongs to this window. Without a window there is none.
-    pub fn of(cc: &eframe::CreationContext<'_>) -> Self {
+    pub fn of(cc: &eframe::CreationContext<'_>, way: Option<Arc<Link>>) -> Self {
         let kind = match cc.window_handle().map(|h| h.as_raw()) {
             Ok(RawWindowHandle::Xlib(_) | RawWindowHandle::Xcb(_)) => return Self::x11(),
-            Ok(RawWindowHandle::Wayland(_)) => Kind::Wayland,
+            Ok(RawWindowHandle::Wayland(_)) => Kind::Wayland(way),
             _ => Kind::Text,
         };
         Self { kind }
@@ -479,7 +496,7 @@ impl Clipboard {
 
     /// The one of the Wayland session that `WAYLAND_DISPLAY` names.
     pub fn wayland() -> Self {
-        Self { kind: Kind::Wayland }
+        Self { kind: Kind::Wayland(None) }
     }
 
     /// Put files there. `text`: for programs that only know that. `otherwise` is
@@ -491,11 +508,21 @@ impl Clipboard {
         match &self.kind {
             Kind::Text => otherwise(text),
             Kind::X11(o) => o.tell(Order::Offer(f, text)),
-            Kind::Wayland => super::thread("clipboard", move || {
-                if !offer_wayland(&f, &text) {
-                    otherwise(text);
+            Kind::Wayland(way) => {
+                let way = way.clone();
+                if let Some(w) = &way {
+                    w.soon();
                 }
-            }),
+                super::thread("clipboard", move || {
+                    if offer_wayland(&f, &text) || way.as_ref().is_some_and(|w| w.offer(f.forms(&text, true))) {
+                        return;
+                    }
+                    if let Some(w) = way {
+                        w.unknown();
+                    }
+                    otherwise(text);
+                });
+            }
         }
     }
 
@@ -512,15 +539,19 @@ impl Clipboard {
     pub fn ours(&self) -> Option<bool> {
         match &self.kind {
             Kind::X11(o) => Some(o.ours.load(Relaxed)),
-            _ => None,
+            Kind::Wayland(way) => way.as_ref()?.ours(),
+            Kind::Text => None,
         }
     }
 
     pub fn reader(&self) -> Option<Reader> {
         match &self.kind {
             Kind::Text => None,
-            Kind::X11(_) => Some(read_x11),
-            Kind::Wayland => Some(read_wayland),
+            Kind::X11(_) => Some(Box::new(read_x11)),
+            Kind::Wayland(way) => {
+                let way = way.clone();
+                Some(Box::new(move || read_wayland(way.as_deref())))
+            }
         }
     }
 }

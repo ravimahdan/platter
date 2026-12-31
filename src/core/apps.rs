@@ -431,28 +431,32 @@ pub fn set_default(mime: &str, app: &App) -> Result<(), String> {
 
 /// Ask for a picture with the desktop's own window. `None` if it was closed.
 pub fn pick_picture(near: &Path) -> Result<Option<PathBuf>, String> {
-    use std::os::unix::ffi::OsStringExt;
     let start = super::places::user_dir("XDG_PICTURES_DIR", "Pictures")
         .filter(|d| d.is_dir())
         .unwrap_or_else(|| near.parent().unwrap_or(near).into());
+    pick("a picture", start, Some(("Pictures", "*.png *.svg *.jpg *.jpeg *.webp *.gif *.bmp *.ico")))
+}
+
+/// The same for any file, called `what`, beginning in this folder.
+pub fn pick_file(what: &str, start: PathBuf) -> Result<Option<PathBuf>, String> {
+    pick(what, start, None)
+}
+
+fn pick(what: &str, start: PathBuf, only: Option<(&str, &str)>) -> Result<Option<PathBuf>, String> {
+    use std::os::unix::ffi::OsStringExt;
     let mut dir = start.into_os_string();
     dir.push("/");
     let ask = |c: &mut Command| c.stdin(Stdio::null()).stderr(Stdio::null()).output().ok();
+    let title = format!("--title=Choose {what}");
     let o = ask(Command::new("zenity")
-        .args([
-            "--file-selection",
-            "--title=Choose a picture",
-            "--file-filter=Pictures | *.png *.svg *.jpg *.jpeg *.webp *.gif *.bmp *.ico",
-        ])
+        .args(["--file-selection", &title])
+        .args(only.map(|(name, ends)| format!("--file-filter={name} | {ends}")))
         .arg("--filename")
         .arg(&dir))
     .or_else(|| {
-        ask(Command::new("kdialog")
-            .arg("--getopenfilename")
-            .arg(&dir)
-            .arg("*.png *.svg *.jpg *.jpeg *.webp *.gif *.bmp *.ico"))
+        ask(Command::new("kdialog").arg(&title).arg("--getopenfilename").arg(&dir).args(only.map(|(_, ends)| ends)))
     })
-    .ok_or("Install “zenity” to choose a picture.")?;
+    .ok_or_else(|| format!("Install “zenity” to choose {what}."))?;
     let mut b = o.stdout;
     while b.last() == Some(&b'\n') {
         b.pop();

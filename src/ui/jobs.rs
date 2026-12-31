@@ -86,6 +86,13 @@ impl App {
             if o.skipped > 0 {
                 done += &format!(" {} left out.", fmt::plural(o.skipped, "item was", "items were"));
             }
+            if o.apart > 0 {
+                done += &format!(
+                    " {} hard-linked to others in it, and {} now.",
+                    fmt::plural(o.apart, "file was", "files were"),
+                    if o.apart == 1 { "is a separate copy" } else { "are separate copies" }
+                );
+            }
             self.notify(took, "Done", &done);
             if !done.is_empty() {
                 self.say(done, undoable);

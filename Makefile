@@ -3,7 +3,7 @@ CARGO ?= cargo
 export DIST ?= $(CURDIR)/dist
 
 .DEFAULT_GOAL := help
-.PHONY: help build release run format format-check lint test test-more test-drives test-servers coverage docs check audit \
+.PHONY: help build release run format format-check lint test test-more test-drives test-servers test-wayland coverage docs check audit \
         package deb rpm tar appimage flatpak source sums version screenshots clean
 
 help: ## Show this list
@@ -41,6 +41,9 @@ test-drives: ## Six file systems, a stick that is pulled out and power cuts, in 
 
 test-servers: ## SSH and a Windows share in a container (needs Docker)
 	scripts/test-servers.sh
+
+test-wayland: ## Dragging, the clipboard and coming to the front on GNOME, KDE and Sway, in containers (needs Docker)
+	scripts/test-wayland.sh
 
 coverage: ## Measure which code the tests reach (needs cargo-llvm-cov)
 	$(CARGO) llvm-cov --locked --html

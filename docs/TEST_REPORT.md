@@ -4,6 +4,19 @@ Version 0.1.0, 31 December 2026, **after the second corrections (N01 to N15) wha
 
 The first form of this report said that all was well: 285 tests had passed. An independent check then found 25 faults that they had not found. After these were corrected, 376 tests passed, and a second check found 15 more faults. So a long list of passed tests is no proof. For each fault there is now at least one test that was also run on the old program and failed there.
 
+The tables below are from before the last changes of that day. These were: files dragged into other programs, changing the owner, the known issues K01, K02, K06, K07, K10, K12, K41, K50, K52, K54 and K57. What was run again after them:
+
+| After the last changes | |
+|---|---|
+| Automatic tests | 498 passed, 0 failed, 8 ignored: those below, and one with a real encrypted disc image |
+| Random use for 30 seconds, a full drive, a drive that hangs | passed |
+| 10,000 files, six file systems, the pulled and the slow stick, power cuts, servers | passed with the program before K01, K10, K12 and K57, and not run again: these have not touched the work on files |
+| Wayland, `scripts/test-wayland.sh` | 10 checks on each of GNOME Shell 46 and 48, KWin 5.27 and 6.3, Sway 1.9 and 1.10: all 60 passed |
+| A drive with real LUKS encryption, through the real `udisks2`, in a virtual machine | a wrong key file and a wrong password are refused, the right key file opens it: `mount::a_real_encrypted_drive_opens_with_its_key_file` |
+| Packages | the `.deb` on Ubuntu 24.04 and Debian 12, the `.rpm` on Fedora 45 and Rocky Linux 9: installed, used, installed again, removed. `udisks2` comes along. Not on openSUSE, whose server gave out a damaged list of packages that day, and not on Arch |
+| `clippy`, `rustfmt`, `cargo doc`, `shellcheck` | no warnings |
+| Coverage, `cargo deny`, the other packages | not run again |
+
 ## Result
 
 | | |
@@ -34,7 +47,7 @@ The first form of this report said that all was well: 285 tests had passed. An i
 | `tests/clipboard.rs` | 4 | files on the clipboard, between two programs; one is for Wayland and ignored |
 | `tests/programs.rs` | 23 | other programs, that fail and hang too |
 | `tests/full_disk.rs`, `stress.rs`, `monkey.rs`, `hung.rs`, `drives.rs`, `servers.rs` | 23 | limits, drives and servers; run by scripts |
-| `tests/mount.rs` | 1 | a real disc image; ignored |
+| `tests/mount.rs` | 2 | a real disc image, and an encrypted one; ignored |
 | `tests/docs.rs` | 2 | these documents |
 
 ## Coverage
@@ -77,10 +90,14 @@ Of about 90 power cuts with NTFS, a few left a drive that the driver of Linux re
 
 On GitHub, on ARM, two more failed because they were wrong. One made a call fail that ARM does not have. The other one, about access lists, had never really run before: the sandbox here refused the made-up user in it, the test said "skipped", and was counted as passed. It runs everywhere now, and all tests have passed on ARM since. Looking at it led to one more fault: the rights of a copy were set in the wrong order.
 
+On Wayland, dragging worked in GNOME and Sway at first, but in KDE nothing that was dragged over the window arrived. KDE says so only to the first part of a program that asks to be told, GNOME only to the last, and the clipboard for text that comes with the window library asks as well. Platter asks twice now, and the script changes the focus often in between, as the order in GNOME depends on that.
+
 ## Not tested
 
 * **On a real desktop by a person along a list**: [MANUAL_TESTING.md](MANUAL_TESTING.md) is open.
-* A whole desktop other than Cinnamon. On Wayland, the window was used in GNOME Shell, and opened in KWin and Sway, on screens that exist only in memory. KDE Plasma, XFCE, MATE and LXQt were not tried.
+* A whole desktop other than Cinnamon. On Wayland, the window was used in GNOME Shell, KWin and Sway, on screens that exist only in memory. KDE Plasma, XFCE, MATE and LXQt were not tried.
+* Dragging files in the Wayland session of Cinnamon. Its window manager, muffin, tells all programs wrong places of the mouse on a virtual screen; a GTK program could not drag anything within its own window there either.
+* The real question for the password when an owner is changed.
 * A computer with ARM, by a person. The tests have run there, on GitHub.
 * Real USB sticks along the list. The owner has copied to one, and it was pulled out too early once: the original stayed. In a virtual machine, a stick was pulled out many times.
 * A real server, and connecting from the Flatpak.

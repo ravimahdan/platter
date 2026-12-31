@@ -137,6 +137,8 @@ pub(super) struct Copies {
     more: Vec<u8>,
     /// How long it may get until it is written anew.
     most: u64,
+    /// What is about to be made.
+    soon: Option<PathBuf>,
 }
 
 fn pair(name: &[&[u8]], text: &str) -> Vec<u8> {
@@ -169,7 +171,61 @@ fn made_record(rel: &Path, m: &Made) -> Vec<u8> {
     pair(&[b"./", rel.as_os_str().as_bytes()], &(m.is.text() + &more))
 }
 
+/// Says that something is about to be made there.
+fn soon_record(p: &Path) -> Vec<u8> {
+    pair(&[b"+", p.as_os_str().as_bytes()], "soon")
+}
+
 impl Copies {
+    /// This is about to be made. Said before, as the app can be killed right
+    /// after it was made, and nobody would know whose it is.
+    pub fn soon(&mut self, p: &Path) {
+        if self.list.is_empty() {
+            (self.end, self.more) = (0, COPIES.to_vec());
+        }
+        self.more.extend(soon_record(p));
+        self.soon = Some(p.into());
+        self.add(true);
+    }
+
+    /// Remove a finished copy that has its name already, because somebody has
+    /// stopped a move and the original is whole. `made` is how everything in it
+    /// was left, and `from` the original. It is hidden first, and noted down, so
+    /// that nobody ever finds half of it. Like with every other unfinished copy,
+    /// what is not ours is kept, and this says what it is called then.
+    pub fn take_back(
+        &mut self,
+        dest: &Path,
+        id: &Identity,
+        from: &Path,
+        made: impl Iterator<Item = (PathBuf, Stamp)>,
+    ) -> io::Result<Option<PathBuf>> {
+        let path = temp_name(dest);
+        let from = std::path::absolute(from).ok();
+        let made = made.map(|(p, is)| (p, Made { is, upto: None })).collect();
+        let called = dest.file_name().unwrap_or_default().into();
+        self.list.push(Root { path: path.clone(), id: *id, from, called, made, theirs: HashMap::new(), since: 0 });
+        self.compact();
+        let now = match rename_this(dest, &path, id) {
+            Ok(now) => now,
+            Err(e) => {
+                self.over(&path);
+                return Err(e);
+            }
+        };
+        if let Some(r) = self.list.iter_mut().find(|r| r.path == path) {
+            r.id = now.unwrap_or(r.id);
+            // For a file, another name counts as a change to it.
+            if let (Some(m), Ok(is)) = (r.made.get_mut(Path::new("")), Stamp::at(&path))
+                && r.id.same(&is.id)
+                && m.is.alike(&is)
+            {
+                m.is = is;
+            }
+        }
+        self.remove(&path)
+    }
+
     /// This has just been made by us, to be called something else when it is
     /// complete. `from`: what it is a copy of. Failing to write it down must not
     /// stop the copy.
@@ -184,6 +240,7 @@ impl Copies {
         }
         self.more.extend(r.record());
         self.list.push(r);
+        self.soon = None;
         self.add(true);
     }
 
@@ -291,6 +348,7 @@ impl Copies {
     fn compact(&mut self) {
         let mut b = COPIES.to_vec();
         self.list.iter().for_each(|r| b.extend(r.full_record()));
+        b.extend(self.soon.iter().flat_map(|p| soon_record(p)));
         if self.note.is_none() {
             self.note = Note::new("copies").ok();
         }
@@ -476,6 +534,20 @@ impl Root {
         let now = Stamp::of(&m);
         if !self.is_ours(&p, rel, &now, noted, renewed) {
             return Ok(false);
+        }
+        // Nobody else can know such a name. With another one of these it would be
+        // in no note, and stay for ever if the app was killed right then.
+        if is_temp(Path::new(name)) {
+            if !now.id.same(&Identity::of(&fs::symlink_metadata(&p)?)) || !now.alike(&Stamp::at(&p)?) {
+                return Ok(false);
+            }
+            unlinkat(dir, name, AtFlags::empty())?;
+            if m.nlink() > 1
+                && let Ok(m) = look.metadata()
+            {
+                renewed.insert(now.id.anywhere(), Stamp::of(&m));
+            }
+            return Ok(true);
         }
         // Out of the way first, or somebody could change places with it now.
         let hidden = temp_name(Path::new(name)).into_os_string();
@@ -794,10 +866,40 @@ fn read_copies(b: &[u8]) -> Vec<Root> {
     all
 }
 
+/// Remove something that was made and not noted down any more. Nobody else can
+/// know its name, and only what has nothing in it goes. `false`: it has.
+fn remove_new(p: &Path) -> io::Result<bool> {
+    let m = fs::symlink_metadata(p)?;
+    if m.is_dir() {
+        return match fs::remove_dir(p) {
+            Err(e) if e.kind() == io::ErrorKind::DirectoryNotEmpty => Ok(false),
+            r => r.map(|()| true),
+        };
+    }
+    if !(m.is_symlink() || m.is_file() && m.len() == 0) {
+        return Ok(false);
+    }
+    fs::remove_file(p).map(|()| true)
+}
+
 /// `true` if nothing is left to do.
 fn remove_copies(b: &[u8], noted: i64, done: &mut Tidied) -> bool {
     let mut over = true;
-    for r in read_copies(b) {
+    let all = read_copies(b);
+    for f in fields(b).as_chunks::<2>().0 {
+        let Some(p) = f[0].strip_prefix(b"+").map(path) else { continue };
+        // If it was noted down after that as well, more is known about it.
+        if !p.is_absolute() || !is_temp(&p) || all.iter().any(|r| r.path == p) {
+            continue;
+        }
+        match remove_new(&p) {
+            Ok(true) => done.removed += 1,
+            Ok(false) => {}
+            Err(e) if e.kind() == io::ErrorKind::NotFound => over &= !away(&p),
+            Err(_) => over = false,
+        }
+    }
+    for r in all {
         match r.clear(Some(noted)) {
             Ok(true) => done.removed += 1,
             Ok(false) => match r.show() {
@@ -993,9 +1095,10 @@ impl TempFile {
     /// Make one beside `dest`. Never touches anything that is there already.
     pub fn new(dest: &Path) -> io::Result<(Own, Self)> {
         let path = temp_name(dest);
+        let copies = Rc::new(RefCell::new(Copies::default()));
+        copies.borrow_mut().soon(&path);
         let file = File::options().read(true).write(true).create_new(true).open(&path)?;
         let last = Stamp::of(&file.metadata()?);
-        let copies = Rc::new(RefCell::new(Copies::default()));
         copies.borrow_mut().begun(&path, last, dest.file_name().unwrap_or_default(), None);
         let own = Own { file, path: path.clone(), copies: copies.clone(), last, exact: exact(&path) };
         Ok((own, Self { path, id: last.id, copies }))
@@ -1067,6 +1170,25 @@ mod tests {
     }
 
     /// Another window that opens right now must not take it for one of a crash.
+    #[test]
+    fn what_was_just_made_goes_only_if_nothing_is_in_it() {
+        let d = tempfile::tempdir().unwrap();
+        let new = || temp_name(&d.path().join("x"));
+        let (empty, full, folder, busy, link, other) = (new(), new(), new(), new(), new(), d.path().join("plain"));
+        fs::write(&empty, "").unwrap();
+        fs::write(&full, "x").unwrap();
+        fs::write(&other, "").unwrap();
+        fs::create_dir(&folder).unwrap();
+        fs::create_dir(&busy).unwrap();
+        fs::write(busy.join("a"), "").unwrap();
+        std::os::unix::fs::symlink("nowhere", &link).unwrap();
+        let all = [&empty, &full, &folder, &busy, &link, &other];
+        let note: Vec<u8> = all.iter().flat_map(|p| soon_record(p)).collect();
+        assert!(remove_copies(&note, 0, &mut Tidied::default()));
+        let left = all.map(|p| fs::symlink_metadata(p).is_ok());
+        assert_eq!(left, [false, true, false, true, false, true]);
+    }
+
     #[test]
     fn a_note_is_locked_before_it_can_be_found() {
         fs::create_dir_all(notes()).unwrap();

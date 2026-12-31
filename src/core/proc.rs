@@ -95,7 +95,7 @@ fn go(c: &mut Command, tell: Option<&[u8]>, limit: Duration) -> io::Result<Said>
     let from = if tell.is_some() { Stdio::piped() } else { Stdio::null() };
     let mut child = with_usual_limit(c).stdin(from).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
     if let Some((mut to, what)) = child.stdin.take().zip(tell) {
-        // So short that it fits into the pipe. It may not want to read it.
+        // It reads that before it says anything. Or it does not want to.
         let _ = to.write_all(what);
     }
     let (tx, rx) = mpsc::channel();

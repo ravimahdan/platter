@@ -219,20 +219,24 @@ pub fn render(file: &Path, px: u32) -> Option<(u32, u32, Vec<u8>)> {
 
 /// Draw an SVG file this many pixels wide.
 pub fn svg(file: &Path, px: u32) -> Option<(u32, u32, Vec<u8>)> {
-    use resvg::{tiny_skia, usvg};
     if std::fs::metadata(file).ok()?.len() > 20_000_000 {
         return None;
     }
-    let data = std::fs::read(file).ok()?;
+    svg_from(&std::fs::read(file).ok()?, px)
+}
+
+/// The same for one that has been read already.
+pub fn svg_from(data: &[u8], px: u32) -> Option<(u32, u32, Vec<u8>)> {
+    use resvg::{tiny_skia, usvg};
     // A picture must not pull in other files from the disk.
     let mut with = usvg::Resolvers::default();
     with.image_href.resolve_string = Box::new(|_, _, _| None);
     // Finding every font takes a moment, and icons have no text.
     static FONTS: std::sync::OnceLock<usvg::FontdbResolver> = std::sync::OnceLock::new();
-    if data.starts_with(&[0x1f, 0x8b]) || memchr::memmem::find(&data, b"<text").is_some() {
+    if data.starts_with(&[0x1f, 0x8b]) || memchr::memmem::find(data, b"<text").is_some() {
         with.font = FONTS.get_or_init(usvg::FontdbResolver::system);
     }
-    let tree = usvg::Tree::from_data(&data, &usvg::Options::default(), &with).ok()?;
+    let tree = usvg::Tree::from_data(data, &usvg::Options::default(), &with).ok()?;
     let s = tree.size();
     let k = px as f32 / s.width().max(s.height());
     let (w, h) = (((s.width() * k).round() as u32).max(1), ((s.height() * k).round() as u32).max(1));

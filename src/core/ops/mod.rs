@@ -237,6 +237,9 @@ pub struct Outcome {
     pub cancelled: bool,
     /// Left out because the user said so.
     pub skipped: u64,
+    /// So many files were another name of one that was copied as well, and are
+    /// files of their own now, as the drive could not join them.
+    pub apart: u64,
     /// New paths, so the view can select them.
     pub results: Vec<PathBuf>,
     /// Does only what has not worked.

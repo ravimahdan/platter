@@ -211,6 +211,17 @@ impl App {
         heading(ui, "Window");
         self.app_size_row(ui, false);
         row(ui, t, "Icons", "", |ui| self.icon_choice(ui, acts));
+        row(
+            ui,
+            t,
+            "App icon in the colours of the desktop",
+            "In the panel and the menu, once they look again.",
+            |ui| {
+                if switch(ui, t, &mut self.cfg.icon_follows, "App icon in the colours of the desktop") {
+                    acts.push(Action::AppIcon);
+                }
+            },
+        );
         let mut own = self.cfg.own_frame;
         row(
             ui,
@@ -271,6 +282,9 @@ impl App {
     fn settings_files(&mut self, ui: &mut Ui, acts: &mut Vec<Action>) {
         let t = self.t;
         ui.add_space(4.0);
+        row(ui, t, "Begin with", "What a new window and a new tab show.", |ui| {
+            choice(ui, t, &mut self.cfg.home_first, &[(false, "Overview"), (true, "Home")]);
+        });
         let mut c = self.cfg.clone();
         row(ui, t, "Show hidden files", "Files whose name starts with a dot.", |ui| {
             if switch(ui, t, &mut c.hidden, "Show hidden files") {

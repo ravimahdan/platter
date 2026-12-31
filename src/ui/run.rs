@@ -434,6 +434,7 @@ impl App {
                 self.cfg.icons = i;
                 self.apply_look();
             }
+            Action::AppIcon => self.fit_app_icon(),
             Action::Dates(d) => {
                 self.cfg.dates = d;
                 self.apply_look();
@@ -606,6 +607,9 @@ impl App {
             }),
             Action::SetGroup(p, gid) => {
                 self.quickly("group", move || Did::Group(perms::set_group(&p, gid).map_err(|e| ops::why(&e))))
+            }
+            Action::SetOwner(p, id, uid) => {
+                self.quickly("owner", move || Did::Owner(perms::set_owner(&p, &id, uid)));
             }
             Action::Spread(root) => {
                 let n = what(std::slice::from_ref(&root));

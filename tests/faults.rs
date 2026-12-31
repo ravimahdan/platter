@@ -59,6 +59,23 @@ fn worker() {
         "move" => run(Op::Move { items: vec![p("from/x")], to: p("to"), conflict: Conflict::Ask }),
         "merge" => run(Op::Move { items: vec![p("from/x")], to: p("to"), conflict: Conflict::Merge }),
         "far" => run(Op::Move { items: vec![p("from/x")], to: far.clone(), conflict: Conflict::Ask }),
+        // Stopped when all is copied and the original is compared with it.
+        "far stopped" => {
+            let progress = Progress::default();
+            std::thread::scope(|s| {
+                s.spawn(|| {
+                    while !matches!(progress.phase(), ops::Phase::Checking | ops::Phase::Done) {
+                        std::hint::spin_loop();
+                    }
+                    progress.cancel.store(true, std::sync::atomic::Ordering::Relaxed);
+                });
+                ops::run(
+                    Op::Move { items: vec![p("from/x")], to: far.clone(), conflict: Conflict::Ask },
+                    &progress,
+                    true,
+                )
+            })
+        }
         "copy near" => run(Op::Copy { items: vec![p("from/x")], to: p("to"), conflict: Conflict::Ask }),
         "unpack" => run(Op::Unpack { items: vec![p("x.zip")], to: p("to"), own_folder: true }),
         "trash" => run(Op::Trash(vec![p("from/x")])),
@@ -82,6 +99,7 @@ fn worker() {
         println!("error {} | {}", p.display(), e.replace('\n', " "));
     }
     println!("again {}", o.again.is_some());
+    println!("apart {}", o.apart);
     println!("end");
 }
 
@@ -719,6 +737,74 @@ fn n05_killed_while_an_original_goes() {
     });
 }
 
+/// Killed at each step while a copy goes again because the move was stopped. The
+/// original is whole, and after the next start nothing half done is left.
+#[test]
+fn k50_killed_while_a_copy_is_taken_back() {
+    for folder in [false, true] {
+        std::thread::scope(|s| {
+            for (call, when) in
+                ["unlink,unlinkat", "renameat2", "pwrite64"].iter().flat_map(|c| (1..=6).map(move |w| (c, w)))
+            {
+                s.spawn(move || {
+                    let Some(b) = Bench::new() else { return };
+                    let Some(far) = &b.far else { return };
+                    let x = b.p("from/x");
+                    let all = if folder { vec![x.join("a"), x.join("s/b")] } else { vec![x.clone()] };
+                    let size = 300 << 20;
+                    for f in &all {
+                        put(f, "ORIGINAL");
+                        fs::File::options().write(true).open(f).unwrap().set_len(size).unwrap();
+                    }
+                    let r = b.run("far stopped", &[&format!("{call}:signal=SIGKILL:when={when}")]);
+                    let c = b.run("clean", &[]);
+                    let id = format!("folder {folder}, killed at {call} {when}: {}{}", r.all, c.all);
+                    let whole = |f: &Path| {
+                        let mut b = [0; 8];
+                        let r = fs::File::open(f).and_then(|mut f| std::io::Read::read_exact(&mut f, &mut b));
+                        r.is_ok() && &b == b"ORIGINAL" && fs::metadata(f).unwrap().len() == size
+                    };
+                    // Unless the move was done before it could be stopped.
+                    let there = far.path().join("x");
+                    let copies: Vec<PathBuf> =
+                        if folder { vec![there.join("a"), there.join("s/b")] } else { vec![there.clone()] };
+                    assert!(all.iter().zip(&copies).all(|(a, c)| whole(a) || whole(c)), "{id}");
+                    if there.exists() {
+                        assert!(copies.iter().all(|c| whole(c)), "{id}: half of it is left");
+                    }
+                    let hidden = |d: &Path| names(d).iter().any(|n| n.contains(".platter"));
+                    assert!(!hidden(far.path()) && !hidden(&b.p("from")), "{id}: {:?}", names(far.path()));
+                    assert!(names(far.path()).iter().all(|n| n == "x"), "{id}: {:?}", names(far.path()));
+                });
+            }
+        });
+    }
+}
+
+/// Killed between making something hidden and writing down that it is there.
+#[test]
+fn k41_killed_right_after_something_was_made() {
+    std::thread::scope(|s| {
+        for (job, when) in ["far copy", "copy near"].iter().flat_map(|j| (1..=5).map(move |w| (j, w))) {
+            for folder in [false, true] {
+                s.spawn(move || {
+                    let Some(b) = Bench::new() else { return };
+                    let Some(far) = &b.far else { return };
+                    put(&b.p(if folder { "from/x/a" } else { "from/x" }), "ORIGINAL");
+                    fs::create_dir_all(b.p("to")).unwrap();
+                    let r = b.run(job, &[&format!("pwrite64:signal=SIGKILL:when={when}")]);
+                    let c = b.run("clean", &[]);
+                    let id = format!("{job}, {folder}, {when}: {}{}", r.all, c.all);
+                    for to in [far.path().to_path_buf(), b.p("to")] {
+                        no_leftovers(&to);
+                        assert!(names(&to).iter().all(|n| n == "x"), "{id}: {:?}", names(&to));
+                    }
+                });
+            }
+        }
+    });
+}
+
 // ------------------------- N06, N09: drives where a name can only be copied
 
 /// Neither a rename that replaces nothing, nor second names.
@@ -989,6 +1075,7 @@ fn n14_without_second_names_there_are_two_files() {
         fs::hard_link(&one, b.p("from/x/two")).unwrap();
         let r = b.run(job, &["link,linkat:error=EPERM"]);
         assert!(r.end && r.errors.is_empty(), "{job}: {}", r.all);
+        assert!(r.all.contains("apart 1\n"), "{job}: not said");
         let at = |n: &str| far.path().join("x").join(n);
         assert_eq!((text(at("one")), text(at("two"))), ("the same".into(), "the same".into()));
         let (a, c) = (fs::metadata(at("one")).unwrap(), fs::metadata(at("two")).unwrap());

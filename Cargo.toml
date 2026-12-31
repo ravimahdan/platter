@@ -20,7 +20,7 @@ path = "src/main.rs"
 [dependencies]
 eframe = { version = "0.38", default-features = false, features = ["glow", "x11", "wayland", "clipboard", "default_fonts", "system_fonts", "accesskit"] }
 egui-phosphor = { version = "0.15", default-features = false, features = ["regular", "fill"] }
-rustix = { version = "1.1", features = ["fs", "event", "process", "net", "stdio", "time"] }
+rustix = { version = "1.1", features = ["fs", "event", "process", "net", "stdio", "time", "pipe"] }
 libc = "0.2"
 rayon = "1.12"
 memchr = "2"
@@ -30,8 +30,13 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png",
 jpeg-decoder = { version = "0.3", features = ["rayon"] }
 resvg = "0.51"
 raw-window-handle = "0.6"
+# The window library itself, in the version that eframe uses.
+winit = { version = "0.30", default-features = false, features = ["rwh_06"] }
 x11rb = { version = "0.13", features = ["xfixes"] }
 wl-clipboard-rs = "0.9"
+# The same as the window library uses, on the connection of our window.
+wayland-client = { version = "0.31", features = ["system"] }
+wayland-protocols = { version = "0.32", features = ["client", "staging"] }
 
 log = "0.4"
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs", "bzip2", "deflate64", "zstd", "aes-crypto"] }

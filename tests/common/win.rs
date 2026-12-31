@@ -129,6 +129,7 @@ impl Win {
             look: None,
             follow: None,
             born: Instant::now(),
+            way: None,
         };
         let h = Harness::builder()
             .with_size(size)

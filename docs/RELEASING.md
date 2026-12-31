@@ -18,7 +18,7 @@ The owner has decided these on 30 December 2026, and they are in place. Only the
 
 ## Every release
 
-1. **Check.** `make check`, `make test-more`, `make test-drives`, `make audit`. Go through [MANUAL_TESTING.md](MANUAL_TESTING.md) on a real desktop.
+1. **Check.** `make check`, `make test-more`, `make test-drives`, `make test-wayland`, `make audit`. Go through [MANUAL_TESTING.md](MANUAL_TESTING.md) on a real desktop.
 2. **Version.** Change it in `Cargo.toml` only, run `cargo check` so that `Cargo.lock` follows, and change the names of files in `INSTALL.md`. `make version` says what was forgotten.
    * Third number: only faults fixed. Second: something new. First: something works differently or is gone.
 3. **Changelog.** Turn `## [Unreleased]` into `## [X.Y.Z] - YEAR-MONTH-DAY`, and add an empty `## [Unreleased]` above. The packages take their date from this line. Put two or three sentences about it into `packaging/linux/platter.metainfo.xml.in`.

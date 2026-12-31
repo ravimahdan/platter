@@ -68,6 +68,7 @@ impl App {
                     self.desktop = d;
                     self.apply_look();
                 }
+                self.fit_app_icon();
             }
             Msg::Looks(l) => self.follow(&l),
             Msg::Icon(d) => self.sys.accept(&self.out.ctx, d),
@@ -87,6 +88,7 @@ impl App {
             }
             Msg::Failed(e) => self.say_error(e),
             Msg::Connected(id, r) => self.connected(id, r),
+            Msg::KeyFile(dev, r) => self.key_file(&dev, r),
             Msg::Unlocked(id, dev, r) => self.unlocked(id, &dev, r),
             Msg::NamesBack(t) => {
                 // Two messages would hide one another, and this one needs a look.

@@ -52,8 +52,8 @@ Priority: optional
 Architecture: $a
 Maintainer: $(cat "$root/packaging/deb/maintainer")
 Installed-Size: $(du -k -s --exclude=DEBIAN "$t/p" | cut -f1)
-Depends: libc6 (>= $glibc), libgcc-s1, libegl1, libgl1, libx11-6, libx11-xcb1, libxcb1, libxcursor1, libxi6, libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, libwayland-egl1
-Recommends: udisks2, xdg-utils, libglib2.0-bin, poppler-utils, ffmpeg
+Depends: libc6 (>= $glibc), libgcc-s1, libegl1, libgl1, libx11-6, libx11-xcb1, libxcb1, libxcursor1, libxi6, libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, libwayland-egl1, udisks2
+Recommends: xdg-utils, libglib2.0-bin, poppler-utils, ffmpeg
 Suggests: ffmpegthumbnailer, libreoffice, 7zip | p7zip-full, gvfs-backends, gvfs-fuse
 $([ -z "$repository" ] || echo "Homepage: $repository")
 Description: fast, drive-first file manager

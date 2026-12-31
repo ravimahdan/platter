@@ -65,7 +65,8 @@ fn f03_what_is_added_while_moving_stays() {
     let src = d.path().join("src");
     put(&src.join("a"), "1");
     let big = d.path().join("big");
-    fs::write(&big, vec![7u8; 60 << 20]).unwrap();
+    // Long enough not to be over before the change, also on a busy computer.
+    fs::write(&big, vec![7u8; 300 << 20]).unwrap();
     let op = Op::Move { items: vec![src.clone(), big], to: shm.path().into(), conflict: Conflict::KeepBoth };
     let o = in_the_middle(op, &Progress::default(), items(2), || fs::write(src.join("added"), "new").unwrap());
     assert_eq!(text(src.join("added")), "new", "the new file is lost");
@@ -79,7 +80,8 @@ fn f03_what_is_changed_while_moving_stays_too() {
     let Some(shm) = elsewhere(d.path()) else { return };
     let first = put(&d.path().join("first"), "old");
     let big = d.path().join("big");
-    fs::write(&big, vec![7u8; 60 << 20]).unwrap();
+    // Long enough not to be over before the change, also on a busy computer.
+    fs::write(&big, vec![7u8; 300 << 20]).unwrap();
     let op = Op::Move { items: vec![first.clone(), big], to: shm.path().into(), conflict: Conflict::KeepBoth };
     let o = in_the_middle(op, &Progress::default(), items(1), || fs::write(&first, "edited in the meantime").unwrap());
     assert_eq!(text(&first), "edited in the meantime");

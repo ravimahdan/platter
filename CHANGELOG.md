@@ -22,11 +22,33 @@ The first version, 0.1.0, is being prepared.
 - A log for bug reports, without names of files
 - "Folders" in the sidebar: a tree of folders that follows the one you are in. It is folded away at first
 - "Connect to a server…" in the sidebar, for `sftp://`, `smb://` and the other addresses that the desktop (GVfs) knows. Platter asks before it trusts a server it has not seen before
-- Encrypted drives (LUKS, BitLocker): a click asks for the password. They are locked again when they are unmounted
-- Files that are copied or cut in Platter can be pasted as files in other programs, and the other way round. What was cut elsewhere is moved. On Wayland this needs a desktop that allows it; GNOME does not
-- Opening a place that a window already shows brings that window to the front (X11). `--new-window` opens another one
+- Encrypted drives (LUKS, BitLocker): a click asks for the password or a key file. They are locked again when they are unmounted
+- Files that are copied or cut in Platter can be pasted as files in other programs, and the other way round. What was cut elsewhere is moved
+- Files can be dragged out of Platter into other programs, and from them into Platter. They only ever get a copy; the originals stay
+- "Begin with" in the settings: a new window and a new tab show the overview or Home
+- "App icon in the colours of the desktop" in the settings. It is off at first
+- The owner of a file or folder can be changed, in its properties under "Permissions". The system asks for the password each time
+- When files that were hard-linked to each other become separate copies, Platter says so
+- Opening a place that a window already shows brings that window to the front. On Wayland the desktop has to allow it, which it does from a menu but not from a terminal. `--new-window` opens another one
+- The `.deb`, the `.rpm` and the Arch package bring `udisks2` along, which mounts and ejects drives
 
 ### Fixed
+
+- When the sidebar was scrolled, its lines went through the title bar and the round corner of the window. "Overview" stays at the top now, and the rest scrolls below it
+- The scroll bar of the sidebar was under the edge that changes its width, so pulling one could move the other
+- In a narrow or enlarged sidebar, the free space left no room for the names of the drives
+- Files let go over another window that covered Platter went into the folder below it (X11)
+- If other programs had used up the system's notices of changes when Platter started, it never asked for them again
+- "Stop" at the end of a move to another drive, while the copy is compared, left both the copy and the original. The copy goes again now, unless something was done to it or it has replaced something
+- If Platter was killed in the wrong moment, an empty hidden file could stay for ever
+- Choosing a file named like `*` in a RAR archive unpacked all of it out of sight. A 7-Zip that knows RAR is asked first for such names
+- New sizes of files on network drives did not show in folders with more than 5,000 items. The limit is 200,000 now
+- Small notes in the Trash without an item, left when Platter was killed, are removed at the next start
+- While RAR and other archives were unpacked with another program, large files that were written elsewhere on the same drive could make Platter say that the archive was suspiciously large
+- A drag to another program that was given up with Escape could leave the mark for dropping in its window (X11)
+- Files dragged from another program into the window did nothing (Wayland)
+- After files had been copied in Platter and then others in another program, pasting in Platter could still give the first ones (Wayland)
+- If no window can be opened, the message says where the reason is written down
 
 Found and fixed while preparing this version:
 

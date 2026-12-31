@@ -239,6 +239,17 @@ impl Record {
     }
 }
 
+/// A note is written just before its item comes, and taken away just after it has
+/// left. After so many seconds without one, there is none on its way.
+const ON_ITS_WAY: i64 = 3_600;
+
+/// Take away what is left in the Trash at home of work that was cut short. For
+/// the start. The other drives have to wait until a Trash is emptied, as one that
+/// does not answer would hold this up.
+pub fn sweep() {
+    Bins::of(&[]).sweep();
+}
+
 /// The Trash folders that a job works with.
 #[derive(Default)]
 pub(super) struct Bins {
@@ -261,7 +272,7 @@ impl Bins {
     pub fn sweep(&self) {
         let mut asides = Asides::default();
         for b in &self.open {
-            for (name, id) in b.orphans(super::fmt::now() - 86_400) {
+            for (name, id) in b.orphans(super::fmt::now() - ON_ITS_WAY) {
                 if let Err(e) = b.forget(&name, &id, &mut asides) {
                     log::warn!("an old note in the Trash stays: {e}");
                 }
@@ -779,7 +790,7 @@ mod tests {
         }
         std::fs::write(info.join("no note"), good).unwrap();
         std::fs::write(b.files_path().join("there"), "").unwrap();
-        assert!(b.orphans(0).is_empty(), "they are new");
+        assert!(b.orphans(super::super::fmt::now() - ON_ITS_WAY).is_empty(), "they are new");
         let found = b.orphans(super::super::fmt::now() + 9);
         assert_eq!(found.iter().map(|o| &o.0).collect::<Vec<_>>(), ["gone"]);
         b.forget(&found[0].0, &found[0].1, &mut Asides::default()).unwrap();

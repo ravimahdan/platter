@@ -47,14 +47,14 @@ A container has no desktop, no real drives and the kernel of the computer it run
 
 | Desktop | X11 | Wayland |
 |---|---|---|
-| Cinnamon | ✔ by the owner, during development | open |
-| GNOME | open | GNOME Shell 46 on a virtual screen: ✔ window, keyboard, copy and paste; a real desktop is open |
-| KDE Plasma | open | only its window manager, KWin, on a virtual screen: ✔ opens, files on the clipboard; the desktop is open |
-| Sway | does not apply | ✔ on a virtual screen: window, keyboard, files on the clipboard |
+| Cinnamon | ✔ by the owner, during development | only its window manager, muffin, on a virtual screen: ✔ window, clipboard, coming to the front; dragging could not be tried, as it tells all programs wrong places of the mouse there |
+| GNOME | open | GNOME Shell 46 and 48 on a virtual screen: ✔ `scripts/test-wayland.sh`; a real desktop is open |
+| KDE Plasma | open | only its window manager, KWin 5.27 and 6.3, on a virtual screen: ✔ `scripts/test-wayland.sh`; the desktop is open |
+| Sway | does not apply | Sway 1.9 and 1.10 on a virtual screen: ✔ `scripts/test-wayland.sh`; a real one is open |
 | XFCE, MATE, LXQt | open | does not apply |
 | Window manager alone (muffin, metacity) | ✔ on a virtual screen | does not apply |
 
-Wayland is built in, through the same library (`winit`) that many other programs use.
+Wayland is built in, through the same library (`winit`) that many other programs use. That library knows nothing of files that are dragged or copied there, so `ui/wayland.rs` does this itself. The script drags files out of the window, back and into it, copies, cuts and pastes them in both directions, and starts Platter again to see whether its window comes up.
 
 ## Processors
 

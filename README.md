@@ -90,7 +90,7 @@ The minimum was measured on one core without a graphics card: the window is ther
 
 | Program | For |
 |---|---|
-| `udisks2` | mounting and ejecting |
+| `udisks2` | mounting, ejecting and unlocking drives. The `.deb`, the `.rpm` and the Arch package bring it along |
 | `xdg-utils`, `glib2` (`gio`) | opening files, choosing the usual app, icons of your own |
 | `poppler-utils` | pages of PDF files |
 | `ffmpeg`, `pacat` (PulseAudio tools) | video and sound in quick look |
@@ -151,7 +151,7 @@ Platter never does this by itself. [INSTALL.md](INSTALL.md#make-it-the-usual-fil
 | What you see | What to do |
 |---|---|
 | No window, or an error about OpenGL | Try `LIBGL_ALWAYS_SOFTWARE=1 platter`. If that works, the graphics driver is the reason |
-| A drive cannot be mounted | Install `udisks2`. An encrypted one asks for its password; one that needs a key file has to be unlocked in the desktop's disk tool |
+| A drive cannot be mounted | Install `udisks2`. An encrypted one asks for its password or a key file |
 | No thumbnails or pages | Install the program from the table above |
 | Something else | [SUPPORT.md](SUPPORT.md) says what to send. The log is `~/.local/state/platter/log`, without names of your files |
 

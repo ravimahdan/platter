@@ -29,9 +29,10 @@ A new kind of work on files is not finished without tests for: a name that is ta
 | A drive that does not answer | `tests/hung.rs` | a FUSE file system that nobody serves | `scripts/test-hung-drive.sh` |
 | Other file systems, unplugging, power cuts | `tests/drives.rs` | FAT, exFAT, NTFS, Btrfs, XFS and ext4 in virtual machines | `scripts/test-drives.sh` |
 | Servers | `tests/servers.rs` | OpenSSH and Samba in a container, through GVfs | `scripts/test-servers.sh` |
+| Wayland | `scripts/wayland-inside.sh` | a mouse, keys and another program on GNOME, KDE and Sway, in containers | `scripts/test-wayland.sh` |
 | Load | `tests/stress.rs` | up to 100,000 files, with at most 2 GB of memory | `scripts/test-stress.sh 100000` |
 | Random use | `tests/monkey.rs` | clicks and keys at random, in a sandbox | `scripts/test-monkey.sh 60` |
-| Real drive | `tests/mount.rs` | mounts a disc image; needs `udisks2` and a disc image | see the file |
+| Real drive | `tests/mount.rs` | mounts a disc image, and unlocks an encrypted one; needs `udisks2` and the images | see the file |
 | Packages | `scripts/test-package.sh` | install, use, install again, remove, in a container | see the script |
 | By hand | [MANUAL_TESTING.md](MANUAL_TESTING.md) | what only a person on a real desktop can judge | before a release |
 
@@ -42,6 +43,7 @@ A new kind of work on files is not finished without tests for: a name that is ta
 | Before each commit | `make check` |
 | Changed `core/ops`, `core/archive`, `core/trash`, `core/identity`, `core/aside` or `core/unfinished` | also `make test-more` and `make test-drives` |
 | Changed `core/servers.rs` | also `make test-servers` |
+| Changed `ui/wayland.rs`, `ui/dragout.rs`, `ui/clipboard.rs` or `core/single.rs` | also `make test-wayland` |
 | Changed `packaging/` or `scripts/` | also `scripts/test-package.sh` with one `.deb` and one `.rpm` |
 | Before a release | all of it, `make coverage`, and the list for testing by hand |
 

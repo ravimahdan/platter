@@ -16,7 +16,7 @@ use super::{
     Undo, explain, why,
 };
 use crate::core::aside::Asides;
-use crate::core::identity::{Identity, changed, exact, rename_this};
+use crate::core::identity::{Identity, Stamp, changed, exact, rename_this};
 use crate::core::unfinished::{NOT_OURS, temp_name};
 use crate::core::{drives, fmt, trash};
 
@@ -472,6 +472,7 @@ impl Transfer<'_> {
         }
         // Built under another name, so that nobody takes it for finished.
         let temp = temp_name(&dest);
+        let olds = self.undo.trashed.len();
         let (before, flaws) = (self.copier.errors.len(), self.copier.flaws.len());
         let mut copied = self.copier.copy(from, which, &temp, dest.file_name().unwrap_or_default());
         let mut id = None;
@@ -536,7 +537,9 @@ impl Transfer<'_> {
         if !self.moving {
             self.undo.made(dest, id);
         } else if self.copier.errors.len() == before && self.copier.flaws.len() == flaws {
-            self.originals.push(Original { from: from.into(), dest, into: dir.into(), id, parts });
+            let placed = Stamp::at(&dest).ok();
+            let replaced = self.undo.trashed.len() > olds;
+            self.originals.push(Original { from: from.into(), dest, into: dir.into(), id, placed, replaced, parts });
         } else {
             self.out
                 .errors
@@ -681,6 +684,7 @@ impl Transfer<'_> {
         for o in originals {
             self.leave(o, safe, much <= A_MOMENT);
         }
+        self.out.apart = self.copier.apart;
         self.out.errors.append(&mut self.copier.errors);
         self.out.errors.append(&mut self.copier.flaws);
         self.clear_away();
@@ -719,6 +723,21 @@ impl Transfer<'_> {
             bad.push((o.from.clone(), msg.into()));
         }
         self.out.cancelled |= stopped(&bad);
+        if stopped(&bad) && !gone && o.is_whole() {
+            // Stopped, so all of it is as it was before, as if it had been stopped
+            // while it was copied.
+            let made = o.made();
+            match o.id.map(|id| self.copier.copies.take_back(&o.dest, &id, &o.from, made)) {
+                Some(Ok(kept)) => {
+                    self.out.results.retain(|p| *p != o.dest);
+                    self.left.insert(o.from);
+                    self.out.errors.extend(kept.map(|k| (k, NOT_OURS.into())));
+                    return;
+                }
+                Some(Err(e)) => log::warn!("a copy could not be taken back: {e}"),
+                None => {}
+            }
+        }
         if bad.is_empty() {
             self.undo.went(o.from, o.dest, o.id);
         } else if gone {

@@ -39,7 +39,7 @@ After these, a beta makes sense, and not more: nearly everything was tested by m
 | Packages can be installed, used, installed again, removed | ✔ | the newest ones on eight distributions: [matrix](COMPATIBILITY_MATRIX.md) |
 | Upgrade from an older version | – | there is none |
 | By hand on a real desktop | ✘ | [MANUAL_TESTING.md](MANUAL_TESTING.md) |
-| GNOME, KDE, Wayland | ✘ | GNOME Shell, KWin and Sway on virtual screens only: [matrix](COMPATIBILITY_MATRIX.md#desktops) |
+| GNOME, KDE, Wayland | ✘ | GNOME Shell, KWin and Sway on virtual screens only, there with files dragged and pasted in both directions: [matrix](COMPATIBILITY_MATRIX.md#desktops) |
 | ARM | ✘ | all tests pass on GitHub; nobody has used it there, and the packages have not been tried |
 | Workflows have run on GitHub | ✘ | "CI" has passed, on x86_64 and ARM. "Packages" and "Release" have not run yet |
 | Licence, address, ID, contact | ✔ | [decided](#decided) |

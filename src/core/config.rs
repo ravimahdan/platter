@@ -104,6 +104,10 @@ pub struct Config {
     pub nemo_actions: bool,
     /// Open the folders of last time again.
     pub reopen: bool,
+    /// Begin in Home instead of the overview, also in a new tab.
+    pub home_first: bool,
+    /// The icon of the app has the colours of the desktop.
+    pub icon_follows: bool,
     /// The kind of archive made last.
     pub archive: Format,
     pub tabs: Vec<PathBuf>,
@@ -152,6 +156,8 @@ impl Default for Config {
             tree: false,
             nemo_actions: true,
             reopen: false,
+            home_first: false,
+            icon_follows: false,
             archive: Format::Zip,
             tabs: Vec::new(),
             other: Vec::new(),
@@ -268,6 +274,8 @@ impl Config {
                 }
                 "nemo_actions" => c.nemo_actions = yes,
                 "reopen" => c.reopen = yes,
+                "start" => c.home_first = v == "home",
+                "app_icon" => c.icon_follows = v == "desktop",
                 "archive" => c.archive = Format::ALL.into_iter().find(|f| f.ending() == v).unwrap_or(Format::Zip),
                 "tab" => c.tabs.push(super::trash::decode(v)),
                 "window" => {
@@ -314,7 +322,7 @@ impl Config {
         };
         let columns: Vec<String> = self.columns.iter().map(|(k, w)| format!("{}:{}", k.id(), w.round())).collect();
         let mut s = format!(
-            "view = {view}\nlook = {look}\nicons = {icons}\nsort = {}\ndescending = {}\nhidden = {}\npreview = {}\nfolder_sizes = {}\nicon_size = {}\nlist_size = {}\ntile_size = {}\ntree = {}\ncolumns = {}\nwindow = {}x{}\nside = {:.4}\nside_shown = {}\napp_size = {}\ncolours = {}\nown_frame = {}\nfolder_accent = {}\ndates = {}\ntips = {}\nnemo_actions = {}\nreopen = {}\narchive = {}\n",
+            "view = {view}\nlook = {look}\nicons = {icons}\nsort = {}\ndescending = {}\nhidden = {}\npreview = {}\nfolder_sizes = {}\nicon_size = {}\nlist_size = {}\ntile_size = {}\ntree = {}\ncolumns = {}\nwindow = {}x{}\nside = {:.4}\nside_shown = {}\napp_size = {}\ncolours = {}\nown_frame = {}\nfolder_accent = {}\ndates = {}\ntips = {}\nnemo_actions = {}\nreopen = {}\nstart = {}\napp_icon = {}\narchive = {}\n",
             self.sort.id(),
             self.descending,
             self.hidden,
@@ -337,6 +345,8 @@ impl Config {
             self.tips,
             self.nemo_actions,
             self.reopen,
+            if self.home_first { "home" } else { "overview" },
+            if self.icon_follows { "desktop" } else { "platter" },
             self.archive.ending()
         );
         if let Some(a) = self.accent {
@@ -394,6 +404,8 @@ mod tests {
             closed: ["pinned".to_string(), "dev WD = Black".into()].into(),
             nemo_actions: false,
             reopen: true,
+            home_first: true,
+            icon_follows: true,
             archive: Format::TarZst,
             tabs: vec!["/x y".into()],
             other: vec!["from_the_future = 1 2 3".into()],
@@ -429,7 +441,9 @@ mod tests {
     #[test]
     fn nonsense_falls_back() {
         assert_eq!(
-            Config::parse("view = 7\nwindow = NaNx1\nicon_size = inf\nlist_size = x\nicons = ?\n=\nhello"),
+            Config::parse(
+                "view = 7\nstart = moon\napp_icon = 3\nwindow = NaNx1\nicon_size = inf\nlist_size = x\nicons = ?\n=\nhello"
+            ),
             Config::default()
         );
         assert_eq!(Config::parse("look = pink\naccent = red\ncolours = #000000\napp_size = x"), Config::default());

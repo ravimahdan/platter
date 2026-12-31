@@ -533,7 +533,7 @@ impl App {
         };
         let with = |glyph: &str, label: &str| format!("{glyph}  {label}");
         if item(ui, &with(ph::TABS, "New tab"), "Ctrl+T") {
-            acts.push(Action::NewTab(Loc::Overview));
+            acts.push(Action::NewTab(self.first_place()));
         }
         if item(
             ui,

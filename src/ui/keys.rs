@@ -65,11 +65,12 @@ impl App {
         const CS: Modifiers = Modifiers { shift: true, ..Modifiers::COMMAND };
         let c = Modifiers::COMMAND;
         let typing = ctx.text_edit_focused();
+        let first = self.first_place();
         let mut act = |a: Action| self.actions.push(a);
 
         // These work even while typing.
         if once(c, Key::T) {
-            act(Action::NewTab(Loc::Overview));
+            act(Action::NewTab(first));
         }
         if once(c, Key::W) {
             act(Action::CloseTab(self.active));

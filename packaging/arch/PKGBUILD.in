@@ -8,10 +8,9 @@ pkgdesc='Fast, drive-first file manager'
 arch=(x86_64 aarch64)
 url='@URL@'
 license=('@LICENSE@')
-depends=(gcc-libs glibc libglvnd libx11 libxcursor libxi libxkbcommon libxkbcommon-x11 wayland hicolor-icon-theme)
+depends=(gcc-libs glibc libglvnd libx11 libxcursor libxi libxkbcommon libxkbcommon-x11 wayland hicolor-icon-theme udisks2)
 makedepends=(cargo python)
-optdepends=('udisks2: mount, unmount and eject drives'
-            'xdg-utils: open files with the usual app'
+optdepends=('xdg-utils: open files with the usual app'
             'glib2: choose the usual app, icons of folders'
             'poppler: pages of PDF files'
             'ffmpeg: play video and sound in the quick look'

@@ -61,8 +61,10 @@ src/ui/
   files.rs, overview.rs, space.rs, sidebar.rs, chrome.rs   the parts of the main window
   quick.rs, preview.rs quick look and the preview beside the list
   connect.rs           the questions for a server
-  unlock.rs            the password for an encrypted drive
+  unlock.rs            the password or key file for an encrypted drive
   clipboard.rs         files on the clipboard, to and from other programs
+  dragout.rs           files dragged into other programs
+  wayland.rs           what the window library cannot do on Wayland: files that are dragged, the clipboard, coming to the front
   keys.rs, menus.rs    keyboard and right mouse button
   frame.rs             our own title bar, round corners and shadow
   theme.rs             colours, fonts, small painting helpers

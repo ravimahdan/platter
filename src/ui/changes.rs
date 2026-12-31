@@ -96,6 +96,13 @@ impl App {
                     self.say("The Trash is empty.".into(), false);
                 }
             }
+            Did::Owner(r) => {
+                if let Err(e) = r {
+                    self.say_error(format!("Could not change the owner: {e}"));
+                }
+                self.refresh_props();
+                self.load(self.active);
+            }
             Did::Group(r) => {
                 if let Err(e) = r {
                     self.say_error(format!("Could not change the group: {e}"));

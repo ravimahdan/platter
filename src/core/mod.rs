@@ -2,6 +2,7 @@
 //! be tested and benchmarked without opening a window.
 
 pub mod actions;
+pub mod appicon;
 pub mod apps;
 pub mod archive;
 mod aside;

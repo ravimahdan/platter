@@ -22,8 +22,15 @@ use super::sync::{lock, spawn};
 /// How often folders are looked at that inotify does not report on.
 const EVERY: Duration = Duration::from_secs(2);
 
+/// How often to ask for an instance of inotify again if there was none left.
+const AGAIN: Duration = Duration::from_secs(10);
+
 /// Folders with more in them are only looked at from outside.
-const MANY: usize = 5_000;
+const MANY: usize = if cfg!(test) { 5_000 } else { 200_000 };
+
+/// So are those where looking at every item takes longer than this, as the other
+/// folders wait meanwhile.
+const LONGEST: Duration = Duration::from_secs(5);
 
 /// Looking at every item in a folder may take up this part of the time at most,
 /// so that a slow server is not kept busy with it.
@@ -85,10 +92,19 @@ struct Looks {
     over: bool,
 }
 
+enum Notices {
+    From(Arc<(OwnedFd, OwnedFd)>),
+    /// Other programs had used them all up. When to ask once more.
+    Later(Instant),
+    /// Not wanted.
+    #[cfg(test)]
+    Never,
+}
+
 /// The folders on the screen.
 pub struct Watcher {
     /// Reports changes, and ends its thread.
-    fds: Option<Arc<(OwnedFd, OwnedFd)>>,
+    fds: Mutex<Notices>,
     watches: Arc<Watches>,
     looks: Arc<(Mutex<Looks>, Condvar)>,
     changed: Changed,
@@ -97,20 +113,36 @@ pub struct Watcher {
 impl Watcher {
     /// `changed` is called from a thread, at most a few times a second.
     pub fn start(changed: impl Fn(PathBuf) + Send + Sync + 'static) -> Self {
-        let fds = inotify::init(CreateFlags::CLOEXEC | CreateFlags::NONBLOCK)
-            .and_then(|i| Ok((i, eventfd(0, EventfdFlags::CLOEXEC)?)))
-            .inspect_err(|e| log::warn!("no notice of changes, folders are looked at instead: {e}"));
-        Self::with(fds.ok(), changed)
+        let w = Self::with(Notices::Later(Instant::now()), changed);
+        if w.notices().is_none() {
+            log::warn!("no notice of changes, folders are looked at instead");
+        }
+        w
     }
 
-    fn with(fds: Option<(OwnedFd, OwnedFd)>, changed: impl Fn(PathBuf) + Send + Sync + 'static) -> Self {
-        let changed: Changed = Arc::new(changed);
-        let watches: Arc<Watches> = Arc::default();
-        let fds = fds.map(Arc::new).filter(|fds| {
-            let (fds, w, c) = (fds.clone(), watches.clone(), changed.clone());
-            spawn("folder-events", move || listen(&fds, &w, &c))
-        });
-        Self { fds, watches, looks: Arc::default(), changed }
+    fn with(fds: Notices, changed: impl Fn(PathBuf) + Send + Sync + 'static) -> Self {
+        Self { fds: Mutex::new(fds), watches: Arc::default(), looks: Arc::default(), changed: Arc::new(changed) }
+    }
+
+    /// Where changes are reported. If there was nothing left for that at first,
+    /// it is tried again later, as other programs end too.
+    fn notices(&self) -> Option<Arc<(OwnedFd, OwnedFd)>> {
+        let mut g = lock(&self.fds);
+        match &*g {
+            Notices::From(fds) => return Some(fds.clone()),
+            Notices::Later(at) if *at <= Instant::now() => {}
+            _ => return None,
+        }
+        let fds = inotify::init(CreateFlags::CLOEXEC | CreateFlags::NONBLOCK)
+            .and_then(|i| Ok(Arc::new((i, eventfd(0, EventfdFlags::CLOEXEC)?))))
+            .inspect_err(|e| log::debug!("no notice of changes yet: {e}"))
+            .ok()
+            .filter(|fds| {
+                let (fds, w, c) = (fds.clone(), self.watches.clone(), self.changed.clone());
+                spawn("folder-events", move || listen(&fds, &w, &c))
+            });
+        *g = fds.clone().map_or_else(|| Notices::Later(Instant::now() + AGAIN), Notices::From);
+        fds
     }
 
     /// Watch a folder. Harmless to repeat. Can take long on a drive that does
@@ -118,11 +150,14 @@ impl Watcher {
     pub fn add(&self, dir: &Path) {
         if !self.listen_to(dir) || is_remote(dir) {
             self.look_at(dir);
+        } else {
+            // It may be from before there were notices.
+            lock(&self.looks.0).folders.remove(dir);
         }
     }
 
     fn listen_to(&self, dir: &Path) -> bool {
-        let Some(fds) = &self.fds else { return false };
+        let Some(fds) = self.notices() else { return false };
         let what = WatchFlags::CREATE
             | WatchFlags::DELETE
             | WatchFlags::MOVED_FROM
@@ -157,7 +192,7 @@ impl Watcher {
     /// Stop watching everything that is not in `keep`.
     pub fn retain(&self, keep: &HashSet<PathBuf>) {
         lock(&self.looks.0).folders.retain(|p, _| keep.contains(p));
-        let Some(fds) = &self.fds else { return };
+        let Notices::From(fds) = &*lock(&self.fds) else { return };
         lock(&self.watches).retain(|wd, paths| {
             paths.retain(|p| keep.contains(p));
             if paths.is_empty() {
@@ -170,7 +205,7 @@ impl Watcher {
 
 impl Drop for Watcher {
     fn drop(&mut self) {
-        if let Some(fds) = &self.fds {
+        if let Notices::From(fds) = &*lock(&self.fds) {
             let _ = rustix::io::write(&fds.1, &1u64.to_ne_bytes());
         }
         lock(&self.looks.0).over = true;
@@ -245,9 +280,10 @@ fn stamp(dir: &Path) -> Stamp {
 /// All that a list of this folder shows, as one number. The order in which the
 /// drive names the items does not matter.
 fn inside(dir: &Path) -> Option<u64> {
+    let begun = Instant::now();
     let mut all = 0u64;
     for (k, e) in std::fs::read_dir(dir).ok()?.enumerate() {
-        let (Ok(e), true) = (e, k < MANY) else { return None };
+        let (Ok(e), true) = (e, k < MANY && begun.elapsed() < LONGEST) else { return None };
         // One that is gone by now changes the folder as well.
         let Ok(m) = e.metadata() else { continue };
         let mut h = DefaultHasher::new();
@@ -276,7 +312,7 @@ mod tests {
     fn watcher(deaf: bool) -> (Watcher, Receiver<PathBuf>) {
         let (tx, rx) = channel();
         let changed = move |p| drop(tx.send(p));
-        (if deaf { Watcher::with(None, changed) } else { Watcher::start(changed) }, rx)
+        (if deaf { Watcher::with(Notices::Never, changed) } else { Watcher::start(changed) }, rx)
     }
 
     /// Also when all the instances of inotify are used up.
@@ -299,6 +335,28 @@ mod tests {
             w.retain(&HashSet::new());
             assert!(lock(&w.looks.0).folders.is_empty() && lock(&w.watches).is_empty());
         }
+    }
+
+    /// Other programs may end, and leave some for us.
+    #[test]
+    fn notices_are_asked_for_again() {
+        let d = tempfile::tempdir().unwrap();
+        let (tx, rx) = channel();
+        let w = Watcher::with(Notices::Later(Instant::now() + LONG), move |p| drop(tx.send(p)));
+        w.add(d.path());
+        assert!(lock(&w.watches).is_empty() && lock(&w.looks.0).folders.contains_key(d.path()));
+        // There may really be none left for a moment.
+        let end = Instant::now() + LONG;
+        while lock(&w.watches).is_empty() {
+            assert!(Instant::now() < end, "this computer has no instance of inotify left");
+            *lock(&w.fds) = Notices::Later(Instant::now());
+            w.add(d.path());
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        // From now on nobody has to look any more.
+        assert!(lock(&w.looks.0).folders.is_empty());
+        std::fs::write(d.path().join("new"), b"x").unwrap();
+        assert_eq!(rx.recv_timeout(LONG).unwrap(), d.path());
     }
 
     /// A file on a server that grows does not change its folder.

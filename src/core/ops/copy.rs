@@ -91,6 +91,10 @@ pub(super) struct Copier<'a> {
     pub copies: Copies,
     /// Files with several names whose work has been counted as done.
     pub spent: HashSet<Identity>,
+    /// Files with several names of which one was copied.
+    several: HashSet<Identity>,
+    /// How many got a copy of their own although another name had one.
+    pub apart: u64,
     /// Where the copies of such files are, so that the other names can lead to
     /// the same copy and not to another one.
     links: HashMap<Identity, First>,
@@ -165,6 +169,8 @@ impl<'a> Copier<'a> {
             parts: moving.then(Vec::new),
             copies: Copies::default(),
             spent: HashSet::new(),
+            several: HashSet::new(),
+            apart: 0,
             links: HashMap::new(),
             roots: Vec::new(),
             item: PathBuf::new(),
@@ -194,6 +200,7 @@ impl<'a> Copier<'a> {
         }
         self.id = Some(Identity::of(&meta));
         let dir = meta.is_dir();
+        self.copies.soon(to);
         let r = self.one(from, to, meta)?;
         // A move compares every byte later on. For a copy, at least what the drive
         // says about the files in it has to be what it said when they were done.
@@ -344,6 +351,9 @@ impl<'a> Copier<'a> {
         self.last = Some(begun);
         self.note(from, to, begun);
         let r = self.fill(from, to, &mut src, &mut dst, &meta);
+        if r.is_ok() && meta.nlink() > 1 && !self.several.insert(Identity::of(&meta)) {
+            self.apart += 1;
+        }
         if r.is_err() {
             drop(dst);
             // Half a file must not look like a whole one. What others have done

@@ -752,15 +752,43 @@ pub fn mount(dev: &str) -> Result<PathBuf, String> {
 /// Why an encrypted drive could not be opened.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum NotOpened {
-    /// The password does not fit.
+    /// The password or the key file does not fit.
     Password,
     Other(String),
 }
 
 /// Unlock an encrypted partition and mount what is in it. Gives back where.
 pub fn unlock(dev: &str, password: &Secret) -> Result<PathBuf, NotOpened> {
+    unlock_with(dev, password.0.as_bytes())
+}
+
+/// The largest one that the usual tools take.
+const LARGEST_KEY: u64 = 8 << 20;
+
+/// The same with a key file. All of it is the key, also a line end.
+pub fn unlock_with_file(dev: &str, file: &Path) -> Result<PathBuf, NotOpened> {
+    use std::io::Read;
+    let not = |e: &str| NotOpened::Other(format!("The key file cannot be used: {e}"));
+    let read = || {
+        // Something else, such as a pipe, could keep us waiting for ever.
+        if !std::fs::metadata(file)?.is_file() {
+            return Ok(Err("it is not a file"));
+        }
+        let mut b = Vec::new();
+        std::fs::File::open(file)?.take(LARGEST_KEY + 1).read_to_end(&mut b)?;
+        Ok(match b.len() as u64 {
+            0 => Err("it is empty"),
+            n if n > LARGEST_KEY => Err("it is larger than 8 MB"),
+            _ => Ok(b),
+        })
+    };
+    let key = read().map_err(|e: std::io::Error| not(&super::ops::why(&e)))?.map_err(not)?;
+    unlock_with(dev, &key)
+}
+
+fn unlock_with(dev: &str, key: &[u8]) -> Result<PathBuf, NotOpened> {
     // With what is in this file as the password: a pipe from here.
-    let said = udisks_told(&["unlock", "-b", dev, "--key-file", "/dev/stdin"], Some(password.0.as_bytes()));
+    let said = udisks_told(&["unlock", "-b", dev, "--key-file", "/dev/stdin"], Some(key));
     // "Unlocked /dev/sda1 as /dev/dm-3.", or "Device /dev/sda1 is already
     // unlocked as /dev/dm-3" if the desktop was a moment earlier.
     let (said, ok) = match said {

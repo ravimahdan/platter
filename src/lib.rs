@@ -18,12 +18,14 @@ pub fn shown_already(place: &args::Place) -> bool {
         // It would open what was open the last time.
         args::Place::Drives => {
             let c = core::config::Config::load().0;
-            if c.reopen { c.tabs.into_iter().next() } else { None }
+            let last = if c.reopen { c.tabs.into_iter().next() } else { None };
+            last.or_else(|| c.home_first.then(core::places::home))
         }
         args::Place::Path(p) => Some(p.clone()),
         args::Place::Trash | args::Place::Server(_) => return false,
     };
-    let yes = core::single::show(at.as_deref());
+    let token = std::env::var("XDG_ACTIVATION_TOKEN").ok().filter(|t| !t.is_empty());
+    let yes = core::single::show(at.as_deref(), token.as_deref());
     if yes {
         ui::frame::started();
     }
@@ -41,6 +43,7 @@ pub fn open(
 ) -> eframe::Result {
     use eframe::egui;
     use ui::frame;
+    use winit::{event_loop::EventLoop, platform::run_on_demand::EventLoopExtRunOnDemand};
 
     core::log::start();
     core::proc::allow_many_files();
@@ -75,11 +78,25 @@ pub fn open(
             .with_min_inner_size(frame::outer(core::config::SMALLEST, rim)),
         ..Default::default()
     };
-    eframe::run_native(
-        APP_ID,
-        options,
-        Box::new(move |cc| {
-            Ok(Box::new(ui::App::new(cc, ui::Start { config, bad: bad.or(sorry), place, look, follow, born })))
-        }),
-    )
+    // Like `eframe::run_native`, but with something between the connection to the
+    // desktop and the window.
+    let mut events = EventLoop::<eframe::UserEvent>::with_user_event().build()?;
+    let way = ui::wayland::Link::of(&events);
+    let (w, opened) = (way.clone(), std::cell::Cell::new(false));
+    let make = |cc: &eframe::CreationContext<'_>| -> Box<dyn eframe::App> {
+        opened.set(true);
+        Box::new(ui::App::new(cc, ui::Start { config, bad: bad.or(sorry), place, look, follow, born, way: w }))
+    };
+    let mut window = eframe::create_native(APP_ID, options, Box::new(|cc| Ok(make(cc))), &events);
+    let ran = events.run_app_on_demand(&mut window);
+    drop(window);
+    if let Some(w) = way {
+        w.end();
+    }
+    ran?;
+    if opened.get() {
+        return Ok(());
+    }
+    let log = core::log::file();
+    Err(eframe::Error::AppCreation(format!("the window could not be opened. {} says why.", log.display()).into()))
 }

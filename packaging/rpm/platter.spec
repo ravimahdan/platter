@@ -23,7 +23,7 @@ Requires:       libxkbcommon-x11.so.0()(64bit)
 Requires:       libwayland-client.so.0()(64bit)
 Requires:       libwayland-egl.so.1()(64bit)
 Requires:       hicolor-icon-theme
-Recommends:     udisks2
+Requires:       udisks2
 Recommends:     xdg-utils
 Recommends:     poppler-utils
 Suggests:       gvfs-fuse

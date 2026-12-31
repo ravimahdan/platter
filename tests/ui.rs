@@ -694,6 +694,8 @@ fn properties_change_rights() {
     w.steps(5);
     w.click_top("No access");
     w.until("new rights", |_| std::fs::metadata(&f).unwrap().permissions().mode() & 0o007 == 0);
+    // Only when the window has heard of it can it be undone.
+    w.until("the new rights to be shown", |w| w.sees_part("(640)"));
     w.click("Done");
     w.key(CTRL, Key::Z);
     w.until("the old rights", |_| std::fs::metadata(&f).unwrap().permissions().mode() & 0o777 == 0o644);
@@ -853,6 +855,50 @@ fn the_tree_follows_the_open_folder() {
     w.until("the hidden folder", |w| w.sees("Fold away .shy in the tree"));
     w.click("Folders, shown");
     w.until("the tree to go", |w| !w.sees("late"));
+}
+
+/// The first line stays beside the toolbar, and the others end below it.
+#[test]
+fn the_sidebar_scrolls_below_the_toolbar() {
+    let t = setup();
+    for size in [1.0, 1.3, 2.0] {
+        let c = Config { app_size: size, ..Default::default() };
+        let mut w = Win::with(Some(t.path()), c, vec2(1100.0, 720.0));
+        w.until("the sidebar", |w| w.sees("Overview") && w.sees("Home"));
+        let at = |w: &Win, n: &str| w.h.query_all_by_label(n).next().unwrap().rect();
+        let (first, home) = (at(&w, "Overview"), at(&w, "Home"));
+        assert!(first.max.y <= 50.0 && home.min.y >= 50.0, "{first:?} {home:?}");
+        w.event(Event::PointerMoved(home.center()));
+        w.event(Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: vec2(0.0, -300.0),
+            phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Unknown,
+            modifiers: NONE,
+        });
+        w.until("it to scroll", |w| !w.sees("Home") || at(w, "Home").min.y < home.min.y - 100.0);
+        assert_eq!(at(&w, "Overview"), first);
+    }
+}
+
+/// Home instead of the drives, for a new window and a new tab.
+#[test]
+fn it_can_begin_in_home() {
+    let _t = setup();
+    let at_home = |w: &Win| w.h.state().looking_at() == Some(home());
+    let mut w = Win::open(None);
+    assert!(!at_home(&w));
+    w.key(CTRL, Key::T);
+    w.steps(3);
+    assert!(!at_home(&w));
+    let mut w = Win::with(None, Config { home_first: true, ..Default::default() }, vec2(1100.0, 720.0));
+    assert!(at_home(&w));
+    w.visit(std::path::Path::new("/"));
+    w.steps(3);
+    assert!(!at_home(&w));
+    w.key(CTRL, Key::T);
+    w.steps(3);
+    assert!(at_home(&w));
 }
 
 /// The list of jobs goes out of the way once somebody goes on with the files.

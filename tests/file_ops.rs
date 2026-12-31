@@ -173,8 +173,8 @@ fn cancelling_leaves_nothing_behind() {
 }
 
 /// Stopped while the originals are compared with their copies. Little is
-/// finished, as if it had been stopped a moment later. Of much, the original may
-/// stay, and then it is said.
+/// finished, as if it had been stopped a moment later. Of much, the copy goes
+/// again, as if it had been stopped before.
 #[test]
 fn stopping_at_the_very_end() {
     use platter::core::ops::Phase;
@@ -196,12 +196,77 @@ fn stopping_at_the_very_end() {
         let o = in_the_middle(op, &p, there, || p.cancel.store(true, Relaxed));
         let id = format!("{count} of {size}");
         let copy = d.path().join(item.file_name().unwrap());
-        assert!(copy.exists(), "{id}");
+        assert!(copy.exists() != item.exists(), "{id}: {:?}", o.errors);
         if size * count <= 256 << 20 {
             assert!(!o.cancelled && o.errors.is_empty() && !item.exists(), "{id}: {:?}", o.errors);
         } else if item.exists() {
-            assert!(o.cancelled && !o.errors.is_empty(), "{id}: nobody was told");
+            assert!(o.cancelled && o.errors.is_empty() && o.results.is_empty(), "{id}: {:?}", o.errors);
             assert!((0..count).all(|i| count == 1 || from.join(format!("{i}")).exists()), "{id}: only a part of it");
+        }
+        no_leftovers(d.path());
+        no_leftovers(other.path());
+    }
+}
+
+/// The same, but by then somebody has done something to one of the two, or the copy
+/// has replaced something. Then nothing is taken away.
+#[test]
+fn stopping_at_the_very_end_takes_nothing_from_others() {
+    use platter::core::ops::Phase;
+    use std::io::Write;
+    for (many, what) in [(false, "copy"), (true, "copy"), (false, "original"), (true, "original"), (true, "added")] {
+        let d = setup();
+        let Some(other) = elsewhere(d.path()) else { return };
+        let from = other.path().join("from");
+        fs::create_dir(&from).unwrap();
+        for n in ["a", "b"] {
+            fs::File::create(from.join(n)).unwrap().set_len(200 << 20).unwrap();
+        }
+        fs::File::create(other.path().join("one")).unwrap().set_len(300 << 20).unwrap();
+        let item = if many { from.clone() } else { other.path().join("one") };
+        let copy = d.path().join(item.file_name().unwrap());
+        let file = |top: &Path| if many { top.join("b") } else { top.to_path_buf() };
+        let p = Progress::default();
+        let op = Op::Move { items: vec![item.clone()], to: d.path().into(), conflict: Conflict::Ask };
+        let written = std::sync::atomic::AtomicBool::new(false);
+        let o = in_the_middle(
+            op,
+            &p,
+            |p| p.phase() == Phase::Checking,
+            || {
+                p.cancel.store(true, Relaxed);
+                let at = match what {
+                    "copy" => file(&copy),
+                    "original" => file(&item),
+                    _ => copy.join("new"),
+                };
+                // Too late if it is hidden by then, and too early while it is compared.
+                if let Ok(mut f) = fs::OpenOptions::new().append(true).create(what == "added").open(at) {
+                    written.store(f.write_all(b"MINE").is_ok(), Relaxed);
+                }
+            },
+        );
+        let written = written.into_inner();
+        let id = format!("{what}, {many}, written {written}: {:?}", o.errors);
+        assert!(file(&item).exists(), "{id}");
+        let mine = |d: &Path| -> usize {
+            let mut n = 0;
+            let mut todo = vec![d.to_path_buf()];
+            while let Some(p) = todo.pop() {
+                if p.is_dir() {
+                    todo.extend(fs::read_dir(&p).unwrap().map(|e| e.unwrap().path()));
+                } else {
+                    let len = fs::metadata(&p).unwrap().len();
+                    n += usize::from(len == 4 || len == (200 << 20) + 4 || len == (300 << 20) + 4);
+                }
+            }
+            n
+        };
+        let n = mine(d.path()) + mine(other.path());
+        // Written to a copy that has just lost its name, it goes with that.
+        assert!(n == usize::from(written) || n == 0 && !copy.exists() && what != "original", "{id}: lost");
+        if n == 1 && what != "original" {
+            assert!(!o.errors.is_empty(), "{id}: nobody was told");
         }
         no_leftovers(d.path());
         no_leftovers(other.path());

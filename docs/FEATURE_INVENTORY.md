@@ -10,6 +10,7 @@ Every feature, where it is in the code, and since when. It is the list to check 
 |---|---|---|---|
 | Copy, cut, paste | Ctrl+C, Ctrl+X, Ctrl+V | `core/ops/transfer.rs` | before, made safe |
 | Copy and paste files between programs | Ctrl+C, Ctrl+X, Ctrl+V | `ui/clipboard.rs` | new |
+| Drag files into other programs, as a copy | pointer | `ui/dragout.rs`, `ui/wayland.rs` | new |
 | Copy to…, Move to… | right-click | `ui/chooser.rs` | new |
 | Drag onto a folder, a tab, the path or the sidebar | pointer | `ui/files.rs` | before |
 | A name that is taken: merge, replace, keep both, rename, skip, for all | asked | `core/ops/transfer.rs` | before, now for each item |
@@ -31,7 +32,7 @@ Every feature, where it is in the code, and since when. It is the list to check 
 |---|---|---|---|
 | Overview of all drives, with size, used and free | at the start, "Overview" in the sidebar | `ui/overview.rs`, `core/drives.rs` | before |
 | Mount, unmount, eject | on the drive | `core/drives.rs` | before |
-| Unlock an encrypted drive | a click on it | `core/drives.rs`, `ui/unlock.rs` | new |
+| Unlock an encrypted drive with a password or a key file | a click on it | `core/drives.rs`, `ui/unlock.rs` | new |
 | What is using the space: map, list, types | Ctrl+U | `core/scan.rs`, `ui/space.rs` | before |
 | List, icons, columns | Ctrl+1, 2, 3 | `ui/files.rs` | before |
 | Compact, tiles | Ctrl+4, 5 | `ui/files.rs` | new |
@@ -47,10 +48,13 @@ Every feature, where it is in the code, and since when. It is the list to check 
 | Open, Open with, usual app | Enter, right-click | `core/apps.rs` | before |
 | Open terminal here, Open as root | right-click | `core/apps.rs` | before |
 | Properties and permissions | Alt+Enter | `ui/props.rs`, `core/perms.rs` | before |
+| Changing the owner, with the password | Properties, "Permissions" | `core/perms.rs`, `core/users.rs` | new |
 | Duplicate, make a link | right-click | `core/ops` | new |
 | Bookmarks and Pinned in the sidebar | drag, right-click | `core/bookmarks.rs` | before |
 | Follows changes by other programs | by itself | `core/watch.rs` | before, now also without inotify |
 | Settings, themes, accent colours, dates | Ctrl+, | `ui/settings.rs` | before |
+| Begin with the overview or Home | Ctrl+, → Files | `ui/settings.rs` | new |
+| App icon in the colours of the desktop | Ctrl+, → Appearance | `core/appicon.rs` | new |
 | Names for screen readers, menu key | Tab, menu key | `ui/theme.rs` | new |
 | Log for bug reports | `~/.local/state/platter/log` | `core/log.rs` | new |
 
