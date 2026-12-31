@@ -37,8 +37,9 @@ use() {
     command -v Xvfb >/dev/null || { echo "no virtual screen here, only: $("$1" --version)"; mkdir -p ~/.config/platter; return; }
     rm -rf ~/try; mkdir -p ~/try; echo hello > ~/try/a.txt
     Xvfb :9 -screen 0 1200x800x24 >/dev/null 2>&1 & screen=$!
-    sleep 2
     export DISPLAY=:9 LIBGL_ALWAYS_SOFTWARE=1
+    # On a busy computer the screen takes a while.
+    for _ in $(seq 60); do ! xdotool getdisplaygeometry >/dev/null 2>&1 || break; sleep 0.5; done
     "$1" ~/try >/tmp/out.txt 2>&1 & app=$!
     window=
     for _ in $(seq 30); do
@@ -93,6 +94,10 @@ case $file in
             $get epel-release >/dev/null 2>&1; dnf -y -q config-manager --set-enabled crb >/dev/null 2>&1 || : ;;
         esac
     fi
+    # Every computer that starts has this, a container has not. It would come along
+    # with udisks2, and the system does not let it go again with Platter.
+    # shellcheck disable=SC2086 # a command with its options
+    if ! command -v zypper >/dev/null; then quiet $get systemd-udev; fi
     for p in $tools; do $get "$p" >/dev/null 2>&1 || echo "not to be had here: $p"; done
     # shellcheck disable=SC2086 # commands with their options
     quiet $own "$file"
@@ -120,6 +125,7 @@ case $file in
     case $file in
     *.AppImage)
         cp "$file" ./Platter.AppImage
+        chmod +x ./Platter.AppImage # as INSTALL.md says; a download has lost it
         # A desktop that hooks into AppImages does so in containers too. It goes
         # by these three bytes, which nothing else needs.
         printf '\0\0\0' | dd of=Platter.AppImage bs=1 seek=8 conv=notrunc 2>/dev/null

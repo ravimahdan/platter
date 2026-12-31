@@ -41,7 +41,7 @@ After these, a beta makes sense, and not more: nearly everything was tested by m
 | By hand on a real desktop | ✘ | [MANUAL_TESTING.md](MANUAL_TESTING.md) |
 | GNOME, KDE, Wayland | ✘ | GNOME Shell, KWin and Sway on virtual screens only, there with files dragged and pasted in both directions: [matrix](COMPATIBILITY_MATRIX.md#desktops) |
 | ARM | ✘ | all tests pass on GitHub; nobody has used it there, and the packages have not been tried |
-| Workflows have run on GitHub | ✘ | "CI" has passed, on x86_64 and ARM. "Packages" and "Release" have not run yet |
+| Workflows have run on GitHub | ✔ | "CI" has passed, on x86_64 and ARM. "Packages" has made all packages for both. What failed when it tried them for the first time was the script that tries them |
 | Licence, address, ID, contact | ✔ | [decided](#decided) |
 
 ## Packages
