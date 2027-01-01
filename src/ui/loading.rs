@@ -323,9 +323,116 @@ impl App {
         });
     }
 
+    /// The view that a place has of its own, or the usual one.
+    fn view_of(&self, loc: &Loc) -> FolderView {
+        let own = if self.cfg.folder_views { loc.view_name().and_then(|n| self.views.get(n)) } else { None };
+        own.unwrap_or_else(|| FolderView::usual(&self.cfg))
+    }
+
+    /// How a tab shows its files.
+    fn view_in(&self, tab: &Tab) -> FolderView {
+        let mut f = self.view_of(&tab.loc);
+        if self.cfg.folder_views && tab.columns && tab.loc.folder().is_some() {
+            f.view = View::Columns;
+        }
+        if f.view == View::Columns {
+            // Several folders are beside each other there, and all have rows of one height.
+            f.list_size = self.cfg.list_size;
+        }
+        f
+    }
+
+    /// How the files are shown in the tab that is in use.
+    pub(super) fn folder_view(&self) -> FolderView {
+        self.view_in(self.tab())
+    }
+
+    /// Remember how the open folder is shown, or all of them if they are not told apart.
+    fn keep_view(&mut self, f: FolderView) {
+        if !self.cfg.folder_views {
+            return f.make_usual(&mut self.cfg);
+        }
+        let own = (f != FolderView::usual(&self.cfg)).then_some(f);
+        if let Some(name) = self.tabs[self.active].loc.view_name() {
+            self.views.set(name, own);
+        }
+    }
+
+    pub(super) fn choose_view(&mut self, v: View) {
+        // The keys for it work everywhere. Where it would not be seen, it must not
+        // change how other folders are shown.
+        let loc = &self.tab().loc;
+        if !loc.lists() || (v == View::Columns && loc.folder().is_none()) {
+            return;
+        }
+        // The view that the folder has of its own is still there afterwards.
+        let columns = self.cfg.folder_views && v == View::Columns && self.cfg.view != v;
+        self.tab_mut().columns = columns;
+        if !columns {
+            let f = self.view_of(&self.tab().loc);
+            self.keep_view(FolderView { view: v, ..f });
+        }
+        self.tab_mut().reveal = true;
+        self.close_opened();
+    }
+
+    pub(super) fn choose_order(&mut self, sort: SortKey, descending: bool) {
+        if self.tab().loc == Loc::Recent {
+            self.recent_order = (sort, descending);
+        } else {
+            let f = self.view_of(&self.tab().loc);
+            self.keep_view(FolderView { sort, descending, ..f });
+        }
+        self.arrange_all();
+    }
+
+    /// Give the icons of the open folder another size.
+    pub(super) fn choose_size(&mut self, size: f32) {
+        let mut f = self.folder_view();
+        if f.view == View::Columns {
+            self.cfg.list_size = size;
+        } else {
+            *f.size().0 = size;
+            self.keep_view(f);
+        }
+    }
+
+    /// Show all folders like this one, except those that have a view of their own.
+    pub(super) fn make_view_usual(&mut self) {
+        self.folder_view().make_usual(&mut self.cfg);
+        self.use_usual_view();
+    }
+
+    /// Show the open folder like the others again.
+    pub(super) fn use_usual_view(&mut self) {
+        self.tab_mut().columns = false;
+        self.keep_view(FolderView::usual(&self.cfg));
+        self.fit_views();
+    }
+
+    /// Many folders may be shown in another way now.
+    pub(super) fn fit_views(&mut self) {
+        self.close_opened();
+        self.arrange_all();
+    }
+
+    /// Only a list can show a folder inside a folder.
+    fn close_opened(&mut self) {
+        for i in 0..self.tabs.len() {
+            if self.view_in(&self.tabs[i]).view != View::List && !self.tabs[i].open.is_empty() {
+                self.tabs[i].open.clear();
+                self.load(i);
+            }
+        }
+    }
+
     /// What the list of a place is sorted by, and whether downwards.
     pub(super) fn order(&self, loc: &Loc) -> (SortKey, bool) {
-        if *loc == Loc::Recent { self.recent_order } else { (self.cfg.sort, self.cfg.descending) }
+        if *loc == Loc::Recent {
+            return self.recent_order;
+        }
+        let f = self.view_of(loc);
+        (f.sort, f.descending)
     }
 
     pub(super) fn arrange(&mut self, i: usize) {

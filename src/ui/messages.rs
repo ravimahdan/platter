@@ -28,9 +28,10 @@ impl App {
                 }
             }
             Msg::Column(p, l) => {
-                let rows = listing::arrange(&l, self.cfg.sort, self.cfg.descending, self.cfg.hidden, "", &|_| None);
+                let (sort, descending) = self.order(&Loc::Folder(p.clone()));
+                let rows = listing::arrange(&l, sort, descending, self.cfg.hidden, "", &|_| None);
                 let mut folders: Vec<u32> = rows.iter().copied().filter(|&i| l.entries[i as usize].is_dir()).collect();
-                if self.cfg.sort != SortKey::Name || self.cfg.descending {
+                if sort != SortKey::Name || descending {
                     folders
                         .sort_by(|&a, &b| listing::natural(&l.entries[a as usize].name, &l.entries[b as usize].name));
                 }
@@ -114,12 +115,14 @@ impl App {
                     self.say(format!("Platter was cut short the last time. {n} got the old name back."), false);
                 }
             }
-            // Said once: it would come again with every setting.
-            Msg::Unsaved(e) if !self.told_unsaved => {
-                self.told_unsaved = true;
-                self.say_error(format!("Your settings could not be saved: {e}"));
+            Msg::Unsaved(e, v) => {
+                self.views.give_back(v);
+                // Said once: it would come again with every setting.
+                if !self.told_unsaved {
+                    self.told_unsaved = true;
+                    self.say_error(format!("Your settings could not be saved: {e}"));
+                }
             }
-            Msg::Unsaved(_) => {}
             Msg::Found { tab, generation, batch } => {
                 let Some(t) = self.tabs.iter_mut().find(|t| t.id == tab && t.generation == generation) else { return };
                 let l = Arc::make_mut(&mut t.listing);

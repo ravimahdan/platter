@@ -4,6 +4,10 @@ What changed for users. The format follows [Keep a Changelog](https://keepachang
 
 ## [Unreleased]
 
+### Added
+
+- Each folder remembers how it is shown: list, icons, compact or tiles, the size of the icons, and the order. The menu with the three dots and the one of the folder have "Make this the usual view" and "Back to the usual view". Columns go along from folder to folder and belong to the tab. The settings can turn this off under "Files", and forget all of it
+
 ### Security
 
 - Enter on "Cancel" did what the question had asked about: a file was deleted for good, or a password sent to a server. In every question, Enter is now for the button that Tab has led to, and for the usual answer only if there is none

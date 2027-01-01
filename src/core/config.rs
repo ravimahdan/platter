@@ -26,6 +26,17 @@ impl View {
     pub fn is_grid(self) -> bool {
         matches!(self, Self::Icons | Self::Compact | Self::Tiles)
     }
+
+    /// What it is called in the settings.
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::List => "list",
+            Self::Icons => "icons",
+            Self::Columns => "columns",
+            Self::Compact => "compact",
+            Self::Tiles => "tiles",
+        }
+    }
 }
 
 /// Light, dark, or as the desktop is.
@@ -63,7 +74,11 @@ pub const TILE_SIZES: std::ops::RangeInclusive<f32> = 32.0..=128.0;
 /// Everything that is remembered between two starts.
 #[derive(Clone, PartialEq, Debug)]
 pub struct Config {
+    /// The usual view, with the order and the sizes below. A folder can have its own:
+    /// `core/views.rs`.
     pub view: View,
+    /// Remember how each folder is shown. Otherwise all are shown in the same way.
+    pub folder_views: bool,
     pub look: Look,
     pub sort: SortKey,
     pub descending: bool,
@@ -118,21 +133,11 @@ pub struct Config {
     pub other: Vec<String>,
 }
 
-impl Config {
-    /// The size of the icons in the view that is shown, and what it can be.
-    pub fn size(&mut self) -> (&mut f32, std::ops::RangeInclusive<f32>) {
-        match self.view {
-            View::Icons => (&mut self.icon_size, ICON_SIZES),
-            View::Tiles => (&mut self.tile_size, TILE_SIZES),
-            View::List | View::Columns | View::Compact => (&mut self.list_size, LIST_SIZES),
-        }
-    }
-}
-
 impl Default for Config {
     fn default() -> Self {
         Self {
             view: View::List,
+            folder_views: true,
             look: Look::System,
             sort: SortKey::Name,
             descending: false,
@@ -221,6 +226,7 @@ impl Config {
                         _ => View::List,
                     }
                 }
+                "folder_views" => c.folder_views = v != "false",
                 "look" => {
                     c.look = match v {
                         "light" => Look::Light,
@@ -306,13 +312,6 @@ impl Config {
 
     /// The text of the settings file.
     pub fn text(&self) -> String {
-        let view = match self.view {
-            View::List => "list",
-            View::Icons => "icons",
-            View::Columns => "columns",
-            View::Compact => "compact",
-            View::Tiles => "tiles",
-        };
         let look = match self.look {
             Look::System => "system",
             Look::Light => "light",
@@ -327,7 +326,9 @@ impl Config {
         };
         let columns: Vec<String> = self.columns.iter().map(|(k, w)| format!("{}:{}", k.id(), w.round())).collect();
         let mut s = format!(
-            "view = {view}\nlook = {look}\nicons = {icons}\nsort = {}\ndescending = {}\nhidden = {}\npreview = {}\nfolder_sizes = {}\nicon_size = {}\nlist_size = {}\ntile_size = {}\ntree = {}\ncolumns = {}\nwindow = {}x{}\nmaximised = {}\nside = {:.4}\nside_shown = {}\napp_size = {}\ncolours = {}\nown_frame = {}\nfolder_accent = {}\ndates = {}\ntips = {}\nnemo_actions = {}\nreopen = {}\nstart = {}\napp_icon = {}\narchive = {}\n",
+            "view = {}\nfolder_views = {}\nlook = {look}\nicons = {icons}\nsort = {}\ndescending = {}\nhidden = {}\npreview = {}\nfolder_sizes = {}\nicon_size = {}\nlist_size = {}\ntile_size = {}\ntree = {}\ncolumns = {}\nwindow = {}x{}\nmaximised = {}\nside = {:.4}\nside_shown = {}\napp_size = {}\ncolours = {}\nown_frame = {}\nfolder_accent = {}\ndates = {}\ntips = {}\nnemo_actions = {}\nreopen = {}\nstart = {}\napp_icon = {}\narchive = {}\n",
+            self.view.id(),
+            self.folder_views,
             self.sort.id(),
             self.descending,
             self.hidden,
@@ -388,6 +389,7 @@ mod tests {
     fn round_trip() {
         let c = Config {
             view: View::Tiles,
+            folder_views: false,
             tile_size: 64.0,
             tree: true,
             look: Look::Named("nord"),

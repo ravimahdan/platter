@@ -43,4 +43,5 @@ pub mod tint;
 pub mod trash;
 pub mod unfinished;
 pub mod users;
+pub mod views;
 pub mod watch;

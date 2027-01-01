@@ -18,6 +18,7 @@ use crate::core::dates::{Clock, Dates, Days, Style};
 use crate::core::kinds::classify;
 use crate::core::listing::SortKey;
 use crate::core::newfile::{self, Group, NewFile};
+use crate::core::views::FolderView;
 
 /// What the open menu was opened on.
 #[derive(Default)]
@@ -291,6 +292,14 @@ impl App {
         }
     }
 
+    /// For a place that is shown in another way than usual.
+    pub(super) fn view_lines(&mut self, ui: &mut Ui) {
+        if self.folder_view() != FolderView::usual(&self.cfg) {
+            self.pick(ui, ph::CHECKS, "Make this the usual view", "", Action::MakeViewUsual);
+            self.pick(ui, ph::ARROW_COUNTER_CLOCKWISE, "Back to the usual view", "", Action::UseUsualView);
+        }
+    }
+
     /// Ticks for the columns. Stays open, to change several in one go.
     pub(super) fn columns_menu(&mut self, ui: &mut Ui) {
         ui.set_min_width(170.0);
@@ -420,9 +429,10 @@ impl App {
         }
         self.custom_lines(ui);
         ui.separator();
-        let (hidden, list) = (self.cfg.hidden, self.cfg.view == View::List);
+        let (hidden, list) = (self.cfg.hidden, self.folder_view().view == View::List);
         self.pick(ui, if hidden { ph::CHECK } else { ph::EYE }, "Show hidden files", "Ctrl+H", Action::ToggleHidden);
         more_menu(ui, ph::SORT_ASCENDING, "Sort by", false, |ui| self.sort_menu(ui));
+        self.view_lines(ui);
         if list {
             self.open_columns(ui);
         }

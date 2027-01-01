@@ -37,6 +37,17 @@ impl Loc {
             _ => None,
         }
     }
+    /// The name under which its view is remembered. Those that are no folder have one
+    /// that no folder can have, as it does not begin with a slash.
+    pub fn view_name(&self) -> Option<&Path> {
+        match self {
+            Loc::Folder(p) => Some(p),
+            Loc::Recent => Some(Path::new("recent")),
+            Loc::Trash => Some(Path::new("trash")),
+            Loc::Search { .. } => Some(Path::new("search")),
+            Loc::Overview | Loc::Space { .. } => None,
+        }
+    }
     /// The folder that is open in the map of used space.
     pub fn space_path(&self) -> Option<PathBuf> {
         match self {
@@ -74,6 +85,9 @@ pub struct Tab {
     pub cursor: Option<u32>,
     pub anchor: Option<u32>,
     pub filter: String,
+    /// Columns go along a path. Once chosen they stay in this tab from folder to
+    /// folder, until another view is chosen.
+    pub columns: bool,
     /// Folders opened in place in the list.
     pub open: Vec<PathBuf>,
     /// How far the list is scrolled, and the height of a line and the number of
@@ -108,6 +122,7 @@ impl Tab {
             cursor: None,
             anchor: None,
             filter: String::new(),
+            columns: false,
             open: Vec::new(),
             scroll: 0.0,
             lines: None,

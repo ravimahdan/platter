@@ -240,9 +240,7 @@ pub fn add(file: &Path, paths: &[PathBuf]) -> io::Result<()> {
         Ok(t) => t,
         Err(e) if e.kind() == io::ErrorKind::NotFound => {
             // Nobody else's business, so closed to others from the start.
-            use std::os::unix::fs::OpenOptionsExt;
-            std::fs::create_dir_all(file.parent().ok_or(io::ErrorKind::InvalidInput)?)?;
-            std::fs::OpenOptions::new().append(true).create(true).mode(0o600).open(file)?;
+            files::make_private(file)?;
             String::new()
         }
         // Unreadable is not the same as empty: writing now would wipe it.

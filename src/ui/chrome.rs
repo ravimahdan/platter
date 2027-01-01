@@ -180,7 +180,8 @@ impl App {
             (View::Tiles, ph::ROWS, "Tiles", "Tiles  (Ctrl+5)", "Ctrl+5"),
         ];
         // Columns follow a path, which the Trash and a search do not have.
-        let now = if self.cfg.view == View::Columns && !folder { View::List } else { self.cfg.view };
+        let now = self.folder_view().view;
+        let now = if now == View::Columns && !folder { View::List } else { now };
         let fits = |v: View| v != View::Columns || folder;
         if !all {
             let b = Rect::from_min_size(pos2(*right - 30.0, y - 15.0), vec2(30.0, 30.0));
@@ -569,6 +570,7 @@ impl App {
             ui.separator();
         }
         more_menu(ui, ph::SORT_ASCENDING, "Sort by", false, |ui| self.sort_menu(ui));
+        self.view_lines(ui);
         more_menu(ui, ph::COLUMNS, "Columns in the list", true, |ui| self.columns_menu(ui));
         if tick_item(ui, self.cfg.hidden, "Show hidden files", "Ctrl+H") {
             acts.push(Action::ToggleHidden);
@@ -642,7 +644,8 @@ impl App {
     /// Smaller, a slider, larger. Works on whichever view is shown.
     fn zoom_bar(&mut self, ui: &mut Ui, r: Rect) {
         let t = self.t;
-        let (_, range) = self.cfg.size();
+        let mut f = self.folder_view();
+        let (now, range) = f.size();
         let (lo, hi) = (range.start().ln(), range.end().ln());
         let y = r.center().y;
         for (x, glyph, by, tip) in [
@@ -668,17 +671,17 @@ impl App {
         let resp = ui
             .interact(track.expand2(vec2(5.0, 9.0)), ui.scope_id().with("zoom"), Sense::click_and_drag())
             .on_hover_text("Size of the icons  (Ctrl and wheel)");
-        let (v, _) = self.cfg.size();
         if let Some(p) = resp.interact_pointer_pos().filter(|_| resp.dragged() || resp.clicked()) {
             // Even steps look even when each is a share of the size before.
             let k = ((p.x - track.min.x) / track.width()).clamp(0.0, 1.0);
-            *v = (lo + (hi - lo) * k).exp().round();
+            *now = (lo + (hi - lo) * k).exp().round();
+            self.choose_size(*now);
         }
-        let x = track.min.x + track.width() * ((v.ln() - lo) / (hi - lo)).clamp(0.0, 1.0);
+        let x = track.min.x + track.width() * ((now.ln() - lo) / (hi - lo)).clamp(0.0, 1.0);
         ui.painter().rect_filled(track, 1.5, t.line);
         ui.painter().rect_filled(track.with_max_x(x), 1.5, t.accent);
         ui.painter().circle(pos2(x, y), 5.0, t.accent, egui::Stroke::new(1.5, t.bg));
-        let now = *v;
+        let now = *now;
         resp.widget_info(|| egui::WidgetInfo::slider(true, now as f64, "Size of the icons"));
     }
 

@@ -36,6 +36,7 @@ Every feature, where it is in the code, and since when. It is the list to check 
 | What is using the space: map, list, types | Ctrl+U | `core/scan.rs`, `ui/space.rs` | before |
 | List, icons, columns | Ctrl+1, 2, 3 | `ui/files.rs` | before |
 | Compact, tiles | Ctrl+4, 5 | `ui/files.rs` | new |
+| A view, order and size of icons for each folder | by itself; "Make this the usual view" and "Back to the usual view" in the menus; Ctrl+, → Files | `core/views.rs`, `ui/loading.rs` | new |
 | Tree of folders | "Folders" in the sidebar | `ui/sidebar.rs` | new |
 | Connect to a server | "Network" in the sidebar, or its address | `core/servers.rs`, `ui/connect.rs` | new |
 | One window for each place | by itself, on X11 | `core/single.rs` | new |

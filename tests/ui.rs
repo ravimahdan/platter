@@ -11,7 +11,8 @@ mod win;
 
 use eframe::egui::{self, Event, Key, Modifiers, vec2};
 use egui_kittest::kittest::{NodeT, Queryable};
-use platter::core::config::Config;
+use platter::core::config::{Config, View};
+use platter::core::views::{FolderView, Views};
 
 use common::*;
 use win::{CTRL, NONE, Win};
@@ -863,6 +864,148 @@ fn sorting_searching_tabs_and_sides() {
     w.until("both sides", |w| w.sees("Close this side"));
     w.click("Close this side");
     w.until("one side", |w| !w.sees("Close this side"));
+}
+
+/// The view that the toolbar says is on.
+fn view(w: &Win) -> &'static str {
+    let on = |n: &str| {
+        let is = |n: egui_kittest::Node<'_>| n.accesskit_node().toggled() == Some(egui::accesskit::Toggled::True);
+        w.h.query_all_by_label(n).any(is)
+    };
+    let all = ["List  (Ctrl+1)", "Icons  (Ctrl+2)", "Columns  (Ctrl+3)", "Compact  (Ctrl+4)", "Tiles  (Ctrl+5)"];
+    all.into_iter().find(|n| on(n)).unwrap().split(' ').next().unwrap()
+}
+
+#[test]
+fn each_folder_keeps_its_view() {
+    let t = setup();
+    let d = t.path();
+    for n in ["one/a.txt", "two/b.txt", "three/c.txt"] {
+        put(&d.join(n), "x");
+    }
+    put(&d.join("one/z large.txt"), &"x".repeat(9000));
+    let (one, two, three) = (d.join("one"), d.join("two"), d.join("three"));
+    let top = |w: &Win, n: &str| w.h.query_all_by_label(n).next().unwrap().rect().top();
+
+    // One of them has been changed the last time.
+    let mut views = Views::default();
+    views.set(&three, Some(FolderView { view: View::Tiles, ..FolderView::usual(&Config::default()) }));
+    let mut w = Win::with_views(Some(&one), Config::default(), views, vec2(1100.0, 720.0));
+    w.until("the list", |w| w.sees("a.txt"));
+    assert_eq!(view(&w), "List");
+    w.click_part("Sort by Size");
+    w.until("the largest first", |w| top(w, "z large.txt") < top(w, "a.txt"));
+    w.visit(&two);
+    assert!(w.sees("Sort by Name, sorted upwards"), "the order of the other folder");
+    w.key(CTRL, Key::Num2);
+    assert_eq!(view(&w), "Icons");
+    w.visit(&three);
+    assert_eq!(view(&w), "Tiles");
+    w.visit(&one);
+    assert_eq!(view(&w), "List");
+    assert!(top(&w, "z large.txt") < top(&w, "a.txt"));
+    w.visit(&two);
+    assert_eq!(view(&w), "Icons");
+
+    // The size belongs to the folder too.
+    let size = |w: &Win| w.h.query_all_by_label("Size of the icons").next().unwrap().accesskit_node().numeric_value();
+    let before = size(&w);
+    w.key(CTRL, Key::Plus);
+    let larger = size(&w);
+    assert!(larger > before);
+    w.visit(&one);
+    w.visit(&two);
+    assert_eq!(size(&w), larger);
+
+    // Columns go along, and leave alone what the folders have of their own.
+    w.key(CTRL, Key::Num3);
+    w.visit(&one);
+    assert_eq!(view(&w), "Columns");
+    w.visit(&three);
+    assert_eq!(view(&w), "Columns");
+    w.key(CTRL, Key::Num5);
+    assert_eq!(view(&w), "Tiles");
+    w.visit(&two);
+    assert_eq!(view(&w), "Icons");
+    assert_eq!(size(&w), larger);
+}
+
+#[test]
+fn the_usual_view_can_be_changed() {
+    let t = setup();
+    let d = t.path();
+    for n in ["one/a.txt", "two/b.txt", "three/c.txt"] {
+        put(&d.join(n), "x");
+    }
+    let (one, two, three) = (d.join("one"), d.join("two"), d.join("three"));
+    let mut w = Win::open(Some(&one));
+    w.until("the list", |w| w.sees("a.txt"));
+    let more = |w: &mut Win, entry: &str| {
+        w.click("More");
+        w.choose(entry);
+    };
+    w.click("More");
+    w.until("the menu", |w| w.sees("Two sides") || w.entry("Two sides").is_some());
+    assert!(!w.sees("Make this the usual view"), "it is the usual one already");
+    w.key(NONE, Key::Escape);
+    w.key(CTRL, Key::Num4);
+    w.visit(&two);
+    w.key(CTRL, Key::Num2);
+    more(&mut w, "Make this the usual view");
+    w.visit(&three);
+    assert_eq!(view(&w), "Icons");
+    w.visit(&one);
+    assert_eq!(view(&w), "Compact");
+    more(&mut w, "Back to the usual view");
+    assert_eq!(view(&w), "Icons");
+
+    // Forgotten in the settings.
+    w.key(CTRL, Key::Num5);
+    w.key(CTRL, Key::Comma);
+    w.click_top("Files");
+    w.click("Forget them");
+    w.until("none any more", |w| !w.sees("Forget them"));
+    assert_eq!(view(&w), "Icons");
+    // And not told apart any more.
+    // The switch, and not the words before it.
+    w.click_top("Remember the view of each folder");
+    w.click("Done");
+    w.key(CTRL, Key::Num5);
+    w.visit(&two);
+    assert_eq!(view(&w), "Tiles");
+}
+
+/// Nothing is changed out of sight: not for the overview, nor columns for a place that
+/// has no path.
+#[test]
+fn a_view_is_only_chosen_where_it_is_seen() {
+    let t = setup();
+    let d = t.path();
+    put(&d.join("a.txt"), "x");
+    let mut w = Win::open(Some(d));
+    w.until("the list", |w| w.sees("a.txt"));
+    for place in ["Overview", "Trash"] {
+        w.click(place);
+        w.steps(5);
+        w.key(CTRL, Key::Num3);
+        w.visit(d);
+        assert_eq!(view(&w), "List", "{place}");
+    }
+}
+
+/// Whoever turns it off for the sake of privacy wants to be rid of the old ones too.
+#[test]
+fn views_can_be_forgotten_when_it_is_off() {
+    let t = setup();
+    let mut views = Views::default();
+    let usual = FolderView::usual(&Config::default());
+    views.set(t.path(), Some(FolderView { view: View::Tiles, ..usual }));
+    let config = Config { folder_views: false, ..Config::default() };
+    let mut w = Win::with_views(Some(t.path()), config, views, vec2(1100.0, 720.0));
+    w.key(CTRL, Key::Comma);
+    w.click_top("Files");
+    w.click("Forget them");
+    w.until("none any more", |w| !w.sees("Forget them"));
 }
 
 #[test]

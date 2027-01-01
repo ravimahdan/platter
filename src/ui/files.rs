@@ -106,7 +106,7 @@ impl DateGrid {
 impl App {
     /// The height of a row in a list, which follows the size of the icons.
     pub(super) fn row(&self) -> f32 {
-        self.cfg.list_size.round() + 9.0
+        self.folder_view().list_size.round() + 9.0
     }
 
     /// Is this one of the usual folders, which have an icon of their own?
@@ -188,7 +188,7 @@ impl App {
                 return ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
             }
             let filter = tab.filter.trim().to_string();
-            if self.cfg.view != View::Columns || !matches!(loc, Loc::Folder(_)) || !filter.is_empty() {
+            if self.folder_view().view != View::Columns || !matches!(loc, Loc::Folder(_)) || !filter.is_empty() {
                 let hidden = tab.listing.entries.len() as u64;
                 match loc {
                     _ if !filter.is_empty() && matches!(loc, Loc::Folder(_)) => self.notice(
@@ -244,7 +244,7 @@ impl App {
             }
         }
         let area = ui.available_rect_before_wrap();
-        match (self.cfg.view, &loc) {
+        match (self.folder_view().view, &loc) {
             (v, _) if v.is_grid() => self.grid_view(ui),
             (View::Columns, Loc::Folder(p)) => self.column_view(ui, p),
             _ => self.list_view(ui),
@@ -844,7 +844,7 @@ impl App {
         // Folders can be opened in place where the list shows one folder.
         let opens = matches!(self.tab().loc, Loc::Folder(_));
         let lead = r.min.x + if opens { 21.0 } else { 6.0 } + l.depth(e) as f32 * INDENT;
-        let s = self.cfg.list_size.round();
+        let s = self.folder_view().list_size.round();
         let icon = Rect::from_min_size(pos2(lead + 3.0, y - s / 2.0), vec2(s, s));
         if s >= PREVIEWS_FROM {
             self.picture(ui, icon, l, i, fade);
@@ -939,9 +939,9 @@ impl App {
         let area = ui.available_rect_before_wrap();
         self.background(ui, area);
         let (l, rows) = (self.tab().listing.clone(), self.tab().rows.clone());
-        let s = self.cfg.size().0.round();
+        let s = self.folder_view().size().0.round();
         // Never so narrow that names cannot be read.
-        let (want, ch) = match self.cfg.view {
+        let (want, ch) = match self.folder_view().view {
             View::Compact => (s + 190.0, self.row()),
             View::Tiles => (s + 200.0, s.max(48.0) + 18.0),
             _ => ((s + 34.0).max(104.0), s + 56.0),
@@ -982,7 +982,8 @@ impl App {
     fn grid_cell(&mut self, ui: &mut Ui, cell: Rect, l: &Arc<Listing>, i: u32, s: f32) {
         let t = self.t;
         let e = &l.entries[i as usize];
-        let (compact, tiles) = (self.cfg.view == View::Compact, self.cfg.view == View::Tiles);
+        let view = self.folder_view().view;
+        let (compact, tiles) = (view == View::Compact, view == View::Tiles);
         let (r, round) = if compact { (cell.shrink2(vec2(3.0, 0.0)), 6) } else { (cell.shrink(3.0), 10) };
         let resp = ui.interact(r, ui.scope_id().with(("icon", l.key_of(i))), Sense::click_and_drag());
         resp.widget_info(|| {
@@ -1147,7 +1148,7 @@ impl App {
         };
         let area = ui.max_rect();
         let h = self.row();
-        let s = self.cfg.list_size.round();
+        let s = self.folder_view().list_size.round();
         if last {
             self.background(ui, area);
             self.page_rows = (area.height() / h) as usize;

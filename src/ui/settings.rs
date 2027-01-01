@@ -9,7 +9,7 @@ use super::theme::{DARK, LIGHT, Theme, bold, elided, font, secondary, text};
 use super::{Action, App};
 use crate::core::config::{Icons, Look};
 use crate::core::desktop::Rgb;
-use crate::core::themes;
+use crate::core::{fmt, themes};
 
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
 pub enum Part {
@@ -286,6 +286,26 @@ impl App {
             choice(ui, t, &mut self.cfg.home_first, &[(false, "Overview"), (true, "Home")]);
         });
         let mut c = self.cfg.clone();
+        row(
+            ui,
+            t,
+            "Remember the view of each folder",
+            "List or icons, their size and the order. Off: all folders are shown in the same way.",
+            |ui| {
+                if switch(ui, t, &mut c.folder_views, "Remember the view of each folder") {
+                    acts.push(Action::FolderViews(c.folder_views));
+                }
+            },
+        );
+        let own = self.views.count();
+        if own > 0 {
+            let note = format!("{} now.", fmt::plural(own as u64, "folder has one", "folders have one"));
+            row(ui, t, "Views that differ from the usual one", &note, |ui| {
+                if secondary(ui, "Forget them").clicked() {
+                    acts.push(Action::ForgetViews);
+                }
+            });
+        }
         row(ui, t, "Show hidden files", "Files whose name starts with a dot.", |ui| {
             if switch(ui, t, &mut c.hidden, "Show hidden files") {
                 acts.push(Action::ToggleHidden);

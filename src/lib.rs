@@ -86,7 +86,8 @@ pub fn open(
     let (w, opened) = (way.clone(), std::cell::Cell::new(false));
     let make = |cc: &eframe::CreationContext<'_>| -> Box<dyn eframe::App> {
         opened.set(true);
-        Box::new(ui::App::new(cc, ui::Start { config, bad: bad.or(sorry), place, look, follow, born, way: w }))
+        let views = core::views::Views::load(&core::views::file());
+        Box::new(ui::App::new(cc, ui::Start { config, views, bad: bad.or(sorry), place, look, follow, born, way: w }))
     };
     let mut window = eframe::create_native(APP_ID, options, Box::new(|cc| Ok(make(cc))), &events);
     let ran = events.run_app_on_demand(&mut window);

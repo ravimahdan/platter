@@ -41,7 +41,7 @@ By default Platter looks like your desktop. It also has light and dark colours, 
 
 - **Drives first.** The overview shows internal, external and network drives, USB sticks and memory cards. The bar turns amber at 85 % and red at 95 %. Mount, unmount and eject from there.
 - **What is using the space.** Ctrl+U on any drive or folder shows a map, a ranked list and a split by type.
-- **Five views.** List, icons with thumbnails, columns, compact, and tiles with the kind and size. With a tree of folders in the sidebar if you want one, tabs, two folders side by side, and columns of your choice such as owner or permissions.
+- **Five views.** List, icons with thumbnails, columns, compact, and tiles with the kind and size. With a tree of folders in the sidebar if you want one, tabs, two folders side by side, and columns of your choice such as owner or permissions. Each folder remembers its view, order and size of icons.
 - **Quick look** with the space bar: PDF and Office documents, pictures, video, sound, text files of any length, archives and fonts.
 - **Archives** without other programs: makes and unpacks ZIP, 7z and TAR (gz, xz, zst, bz2), also with a password. RAR and others are unpacked if a program for them is installed. To take out only some files, look into the archive with the space bar, choose them and press "Extract here".
 - **Rename many files at once**, new files from templates, properties and permissions in plain words.

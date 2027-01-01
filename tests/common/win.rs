@@ -11,6 +11,7 @@ use egui_kittest::kittest::{NodeT, Queryable};
 use platter::args::Place;
 use platter::core::config::Config;
 use platter::core::drives::{self, Bus, Disk, Role, Usage, Volume};
+use platter::core::views::Views;
 use platter::ui::{App, Start};
 
 use crate::common::home;
@@ -105,6 +106,11 @@ impl Win {
     }
 
     pub fn with(dir: Option<&Path>, config: Config, size: egui::Vec2) -> Self {
+        Self::with_views(dir, config, Views::default(), size)
+    }
+
+    /// Some folders have a view of their own from last time.
+    pub fn with_views(dir: Option<&Path>, config: Config, views: Views, size: egui::Vec2) -> Self {
         static ONCE: Once = Once::new();
         ONCE.call_once(|| {
             let bin = home().join("no-programs");
@@ -124,6 +130,7 @@ impl Win {
         });
         let start = Start {
             config,
+            views,
             bad: None,
             place: dir.map_or(Place::Drives, |d| Place::Path(d.into())),
             look: None,

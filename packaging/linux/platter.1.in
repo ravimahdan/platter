@@ -37,6 +37,9 @@ The bookmarks, shared with other file managers.
 .I ~/.local/state/platter/log
 What went wrong. No names of files are written unless you ask for that.
 .TP
+.I ~/.local/state/platter/views
+Folders that are not shown in the usual way. Safe to delete.
+.TP
 .I ~/.cache/platter
 Pages of office documents. Safe to delete.
 .SH ENVIRONMENT

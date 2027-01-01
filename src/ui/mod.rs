@@ -56,6 +56,7 @@ use crate::core::ops::{self, Conflict, Failure, Op, Undo};
 use crate::core::places::{self, Place};
 use crate::core::servers::{self, Login, Trouble};
 use crate::core::sync::{lock, spawn, within};
+use crate::core::views::{self, FolderView, Views};
 use crate::core::{
     appicon, custom_icon, fmt, icontheme, perms, recent, scan, search, single, themes, thumbs, trash, unfinished, watch,
 };
@@ -165,6 +166,13 @@ pub enum Action {
     Connect(Login),
     Sort(SortKey),
     View(View),
+    /// Show all folders like this one that have no view of their own.
+    MakeViewUsual,
+    /// Show this folder like the others again.
+    UseUsualView,
+    /// Remember how each folder is shown, or show all in the same way.
+    FolderViews(bool),
+    ForgetViews,
     Look(Look),
     Icons(Icons),
     /// The icon of the app itself follows the desktop, or no longer does.
@@ -254,8 +262,8 @@ enum Msg {
     KeyFile(String, Result<Option<PathBuf>, String>),
     /// A rename that was cut short the last time has been put right.
     NamesBack(unfinished::Tidied),
-    /// The settings could not be written.
-    Unsaved(String),
+    /// The settings, or these views of folders, could not be written.
+    Unsaved(String, views::Changes),
     Found {
         tab: u64,
         generation: u64,
@@ -425,6 +433,8 @@ struct Column {
 /// What the app is started with.
 pub struct Start {
     pub config: Config,
+    /// How single folders are shown.
+    pub views: Views,
     /// What was wrong with the settings, to be said once the window is open.
     pub bad: Option<String>,
     pub place: crate::args::Place,
@@ -465,6 +475,7 @@ pub struct App {
     was_focused: bool,
     cfg: Config,
     saved: (Config, Instant),
+    views: Views,
     tabs: Vec<Tab>,
     active: usize,
     next_id: u64,
@@ -585,7 +596,7 @@ fn thread(name: &str, f: impl FnOnce() + Send + 'static) {
 impl App {
     /// Called once the window is there, before its first frame.
     pub fn new(cc: &eframe::CreationContext<'_>, start: Start) -> Self {
-        let Start { config: cfg, bad, place, look, follow, born, way } = start;
+        let Start { config: cfg, views, bad, place, look, follow, born, way } = start;
         let trash = place == crate::args::Place::Trash;
         let (start, server) = match place {
             crate::args::Place::Path(p) => (Some(p), None),
@@ -650,6 +661,7 @@ impl App {
             sys,
             was_focused: true,
             saved: (cfg.clone(), Instant::now()),
+            views,
             cfg,
             tabs: Vec::new(),
             active: 0,
@@ -1132,8 +1144,9 @@ impl App {
         if self.quick.is_some() {
             return self.quick_zoom(by);
         }
-        let (v, range) = self.cfg.size();
-        *v = (*v * by).clamp(*range.start(), *range.end());
+        let mut f = self.folder_view();
+        let (now, range) = f.size();
+        self.choose_size((*now * by).clamp(*range.start(), *range.end()));
     }
 
     /// Is the sidebar there right now?
@@ -1239,6 +1252,18 @@ impl App {
         if left > whole.min.x {
             self.side_edge(root, below, left);
         }
+    }
+
+    /// Is there something to be written down for the next start?
+    fn unsaved(&self) -> bool {
+        self.cfg != self.saved.0 || self.views.changed()
+    }
+
+    /// The settings, if they have changed, and what has changed in the views of folders.
+    fn take_unsaved(&mut self) -> (Option<Config>, views::Changes) {
+        let c = (self.cfg != self.saved.0).then(|| self.cfg.clone());
+        self.saved = (self.cfg.clone(), Instant::now());
+        (c, self.views.take_changes())
     }
 
     /// The open folders, for the next start.
@@ -1390,6 +1415,16 @@ impl App {
     }
 }
 
+/// Write down the settings and the views of folders. One that fails does not keep the
+/// other from being written. Gives back the views that are still to be written.
+fn save(c: Option<Config>, v: views::Changes) -> Result<(), (std::io::Error, views::Changes)> {
+    let settings = c.map_or(Ok(()), |c| c.save());
+    if let Err(e) = views::save(&views::file(), &v) {
+        return Err((e, v));
+    }
+    settings.map_err(|e| (e, views::Changes::default()))
+}
+
 /// Put something into a list of bookmarks, before line `at`.
 fn put(l: &mut Vec<Bookmark>, at: usize, what: Placed) {
     match what {
@@ -1511,14 +1546,13 @@ impl eframe::App for App {
         }
         self.keep_size(&ctx, whole.size());
         self.tell_followers();
-        if self.cfg != self.saved.0 && self.saved.1.elapsed() > Duration::from_secs(2) {
-            self.saved = (self.cfg.clone(), Instant::now());
-            let c = self.cfg.clone();
+        if self.unsaved() && self.saved.1.elapsed() > Duration::from_secs(2) {
+            let (c, v) = self.take_unsaved();
             let out = self.out.clone();
             thread("settings", move || {
-                if let Err(e) = c.save() {
+                if let Err((e, v)) = save(c, v) {
                     log::error!("the settings could not be saved: {}", e.kind());
-                    out.send(Msg::Unsaved(e.to_string()));
+                    out.send(Msg::Unsaved(e.to_string(), v));
                 }
             });
         }
@@ -1530,12 +1564,12 @@ impl eframe::App for App {
             w.end();
         }
         self.note_tabs();
-        if self.cfg != self.saved.0 {
+        if self.unsaved() {
             // A home folder on a server that is gone must not keep the window.
-            let c = self.cfg.clone();
-            match within(Duration::from_secs(10), move || c.save()) {
+            let (c, v) = self.take_unsaved();
+            match within(Duration::from_secs(10), move || save(c, v)) {
                 Some(Ok(())) => {}
-                Some(Err(e)) => log::error!("the settings could not be saved: {}", e.kind()),
+                Some(Err((e, _))) => log::error!("the settings could not be saved: {}", e.kind()),
                 None => log::error!("the settings could not be saved: the drive does not answer"),
             }
         }

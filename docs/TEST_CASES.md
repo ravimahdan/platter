@@ -1,6 +1,6 @@
 # Test cases
 
-126 cases: what each feature should do (`P`), limits (`B`), stopping (`C`), recovering (`R`) and load (`S`). Wrong use and failures are in [NEGATIVE_TEST_CASES.md](NEGATIVE_TEST_CASES.md), packages in [COMPATIBILITY_MATRIX.md](COMPATIBILITY_MATRIX.md), what a person has to look at in [MANUAL_TESTING.md](MANUAL_TESTING.md).
+133 cases: what each feature should do (`P`), limits (`B`), stopping (`C`), recovering (`R`) and load (`S`). Wrong use and failures are in [NEGATIVE_TEST_CASES.md](NEGATIVE_TEST_CASES.md), packages in [COMPATIBILITY_MATRIX.md](COMPATIBILITY_MATRIX.md), what a person has to look at in [MANUAL_TESTING.md](MANUAL_TESTING.md).
 
 These are the cases that matter for users. There are more tests for details of the code.
 
@@ -211,6 +211,13 @@ The name of a test says where it is: `safety::…` is in `tests/safety.rs`, `job
 | WIN-P05 | window on an empty folder | Arrows and renaming in compact and tiles | Across and down, as it looks | as expected | E2 | auto | passed | `ui::the_arrows_walk_through_compact_and_tiles` |
 | WIN-P06 | empty folder | Open a place that a window shows already | That window is asked to come forward; one that is gone does not matter | as expected | E1 | auto | passed | `single::only_the_window_that_shows_it_answers` |
 | WIN-P07 | GNOME, KDE, and Sway set to allow it | Another program starts Platter for a folder that a window shows already | That window comes to the front, no second one opens | as expected | E7 | auto | passed | `scripts/test-wayland.sh`, `single::the_word_of_the_desktop_arrives` |
+| WIN-P08 | window on an empty folder | Another view, order and size in some folders, then from one to the other; columns in between | Each is as it was left; columns go along and change nothing of that | as expected | E2 | auto | passed | `ui::each_folder_keeps_its_view` |
+| WIN-P09 | window on an empty folder | Make a view the usual one, go back to it, forget all, turn it off | Folders without a view of their own follow the usual one | as expected | E2 | auto | passed | `ui::the_usual_view_can_be_changed` |
+| WIN-B03 | empty folder | Two windows change the views of different folders | Both are kept | as expected | E1 | auto | passed | `views::two_windows_keep_the_views_of_each_other` |
+| WIN-R01 | window on an empty folder | Change views while they cannot be written, then close the window and open another | That is said, and they are written later | as expected | E2 | auto | passed | `views::views_are_written_sooner_or_later` |
+| WIN-S01 | empty folder | Eight windows write their views at once | None is lost | as expected | E1 | auto | passed | `views::windows_that_close_at_once_lose_nothing` |
+| WIN-B04 | window on an empty folder | The keys for a view in the overview and the Trash | No other folder is shown in another way | as expected | E2 | auto | passed | `ui::a_view_is_only_chosen_where_it_is_seen` |
+| WIN-P10 | window on an empty folder | Forget the views when remembering them is turned off | They can be forgotten all the same | as expected | E2 | auto | passed | `ui::views_can_be_forgotten_when_it_is_off` |
 
 ## FIND: Filter, search, sort
 

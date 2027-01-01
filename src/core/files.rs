@@ -34,6 +34,14 @@ pub fn write(file: &Path, contents: &[u8]) -> io::Result<()> {
     })
 }
 
+/// Make an empty file that only its owner can read, if there is none yet.
+pub fn make_private(file: &Path) -> io::Result<()> {
+    use std::os::unix::fs::OpenOptionsExt;
+    fs::create_dir_all(file.parent().ok_or(io::ErrorKind::InvalidInput)?)?;
+    fs::OpenOptions::new().append(true).create(true).mode(0o600).open(file)?;
+    Ok(())
+}
+
 /// Read a text. What is no text in it is replaced, so that one bad byte does
 /// not lose the rest. A file that is not there is empty.
 pub fn read(file: &Path) -> io::Result<String> {

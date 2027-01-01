@@ -44,6 +44,7 @@ src/core/
   reach.rs             going to a folder step by step, never through a link
   unfinished.rs        notes about work in progress, to put right what a crash left
   files.rs, config.rs  our own files, written whole or not at all
+  views.rs             how single folders are shown, if not in the usual way
   servers.rs           connecting to servers, through GVfs
   single.rs            asks an open window to come to the front
   proc.rs, apps.rs     other programs, always without a shell
@@ -158,6 +159,7 @@ Why size and date are not enough: another program can write to the copy while it
 | `~/.config/platter/actions/` | the user's entries of the right-click menu, in Nemo's format |
 | `~/.config/gtk-3.0/bookmarks` | bookmarks, shared with other file managers |
 | `~/.local/state/platter/` | the log, and notes about running copies |
+| `~/.local/state/platter/views` | a line for each folder that is not shown in the usual way, up to 2000. Only its owner can read it. A window changes only the lines of the folders that were changed in it |
 | `~/.cache/platter/office` | pages of Office documents, up to 200 MB |
 | `~/.cache/thumbnails` | thumbnails, shared with other file managers |
 

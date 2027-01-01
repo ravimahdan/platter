@@ -418,25 +418,18 @@ impl App {
             }
             Action::Sort(k) => {
                 let (sort, descending) = self.order(&self.tab().loc);
-                let new = (k, if sort == k { !descending } else { k.starts_descending() });
-                if self.tab().loc == Loc::Recent {
-                    self.recent_order = new;
-                } else {
-                    (self.cfg.sort, self.cfg.descending) = new;
-                }
-                self.arrange_all();
+                self.choose_order(k, if sort == k { !descending } else { k.starts_descending() });
             }
-            Action::View(v) => {
-                self.cfg.view = v;
-                self.tab_mut().reveal = true;
-                if v != View::List {
-                    // Only a list can show a folder inside a folder.
-                    for i in 0..self.tabs.len() {
-                        if !std::mem::take(&mut self.tabs[i].open).is_empty() {
-                            self.load(i);
-                        }
-                    }
-                }
+            Action::View(v) => self.choose_view(v),
+            Action::MakeViewUsual => self.make_view_usual(),
+            Action::UseUsualView => self.use_usual_view(),
+            Action::FolderViews(on) => {
+                self.cfg.folder_views = on;
+                self.fit_views();
+            }
+            Action::ForgetViews => {
+                self.views.forget_all();
+                self.fit_views();
             }
             Action::Look(l) => {
                 self.look = None;
@@ -454,18 +447,18 @@ impl App {
                 self.fit_dates();
             }
             Action::Zoom(by) => {
-                let (steps, usual): (&[f32], _) = match self.cfg.view {
+                let (steps, usual): (&[f32], _) = match self.folder_view().view {
                     View::Icons => (&[32.0, 48.0, 64.0, 80.0, 96.0, 128.0, 160.0, 192.0, 224.0, 256.0], 96.0),
                     View::Tiles => (&[32.0, 40.0, 48.0, 64.0, 80.0, 96.0, 128.0], 48.0),
                     _ => (&[16.0, 18.0, 24.0, 32.0, 48.0, 64.0, 80.0, 96.0], 18.0),
                 };
-                let (v, _) = self.cfg.size();
+                let now = *self.folder_view().size().0;
                 let next = match by {
                     0 => Some(usual),
-                    1.. => steps.iter().copied().find(|s| *s > *v + 0.5),
-                    _ => steps.iter().copied().rfind(|s| *s < *v - 0.5),
+                    1.. => steps.iter().copied().find(|s| *s > now + 0.5),
+                    _ => steps.iter().copied().rfind(|s| *s < now - 0.5),
                 };
-                *v = next.unwrap_or(*v);
+                self.choose_size(next.unwrap_or(now));
             }
             Action::OpenInPlace(p, open) => {
                 let tab = self.tab_mut();
@@ -487,6 +480,7 @@ impl App {
                 None => {
                     let left = self.active;
                     self.new_tab(self.tabs[left].loc.clone());
+                    self.tab_mut().columns = self.tabs[left].columns;
                     self.panes = Some([self.tabs[left].id, self.tabs[self.active].id]);
                     self.active = left;
                 }

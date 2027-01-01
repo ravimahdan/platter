@@ -33,6 +33,7 @@ These are gaps. Nothing but work stands in the way.
 | K31 | The packages are not signed with a key of the project. GitHub writes down that they come from its workflow | `gh attestation verify FILE --repo ravimahdan/platter`, or compare `SHA256SUMS` |
 | K11 | Servers in the network are not found by themselves, and their passwords are not kept | Type the address; keep the folder as a bookmark |
 | K60 | "Recent" cannot be emptied, nor can one file be taken out of it. A file that is renamed or moved is no longer in it until it is opened again | The privacy settings of the desktop can turn it off |
+| K61 | A folder that is renamed or moved is shown in the usual way again, as its view is remembered under its path. The columns of the list and their widths are the same for all folders | Choose the view again |
 | K10 | Of encrypted drives, those with LUKS or BitLocker can be unlocked, but not those of VeraCrypt | Open them with VeraCrypt |
 | K01 | On Wayland, files can be dragged into other programs with a mouse or a touchpad, but not with a finger on a touch screen | Copy and paste, or "Open with" |
 

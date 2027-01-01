@@ -291,8 +291,9 @@ impl App {
             }
         }
 
-        let columns = self.cfg.view == View::Columns && matches!(self.tab().loc, Loc::Folder(_));
-        let line = if self.cfg.view.is_grid() { self.per_line as isize } else { 1 };
+        let view = self.folder_view().view;
+        let columns = view == View::Columns && matches!(self.tab().loc, Loc::Folder(_));
+        let line = if view.is_grid() { self.per_line as isize } else { 1 };
         let page = (self.page_rows as isize).max(1) * line;
         for (key, by) in [
             (Key::ArrowDown, line),
@@ -319,7 +320,7 @@ impl App {
                     self.actions.push(Action::Go(Loc::Folder(p)));
                 }
             }
-        } else if self.cfg.view == View::List && matches!(self.tab().loc, Loc::Folder(_)) {
+        } else if view == View::List && matches!(self.tab().loc, Loc::Folder(_)) {
             let (right, left) = (hit(Modifiers::NONE, Key::ArrowRight), hit(Modifiers::NONE, Key::ArrowLeft));
             let tab = self.tab();
             if (right || left)
@@ -342,7 +343,7 @@ impl App {
                     }
                 }
             }
-        } else if self.cfg.view.is_grid() {
+        } else if view.is_grid() {
             for (key, by) in [(Key::ArrowLeft, -1), (Key::ArrowRight, 1)] {
                 if hit(Modifiers::SHIFT, key) {
                     self.walk(by, true);

@@ -22,7 +22,7 @@ A new kind of work on files is not finished without tests for: a name that is ta
 | Errors of the system | `tests/faults.rs` | calls that fail or are cut short, made with `strace` | `make test`; skipped without `strace` |
 | Random input | `tests/properties.rs` | 128 random names, trees and texts for each rule | `make test` |
 | Damaged files | `tests/damaged_files.rs` | pictures, texts and documents changed at random | `make test` |
-| Window | `tests/ui.rs`, `window_programs.rs` | clicks and types in the real window code, without a screen, with made-up drives | `make test` |
+| Window | `tests/ui.rs`, `views.rs`, `window_programs.rs` | clicks and types in the real window code, without a screen, with made-up drives | `make test` |
 | Other programs | `tests/programs.rs` | stand-ins that note how they were called, or fail, or hang | `make test` |
 | Documents | `tests/docs.rs` | links between the documents, and names of tests in them | `make test` |
 | Full drive | `tests/full_disk.rs` | a file system of 4 MB in memory | `scripts/test-full-disk.sh` |
