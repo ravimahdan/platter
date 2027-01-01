@@ -4,6 +4,10 @@ What changed for users. The format follows [Keep a Changelog](https://keepachang
 
 ## [Unreleased]
 
+## [0.1.0-rc.3] - 2027-01-02
+
+The third test version, before 0.1.0. As with the others, **try it only on files that you have a second copy of**: see "What can still cost a file" in `docs/KNOWN_ISSUES.md`.
+
 ### Added
 
 - Each folder remembers how it is shown: list, icons, compact or tiles, the size of the icons, and the order. The menu with the three dots and the one of the folder have "Make this the usual view" and "Back to the usual view". Columns go along from folder to folder and belong to the tab. The settings can turn this off under "Files", and forget all of it

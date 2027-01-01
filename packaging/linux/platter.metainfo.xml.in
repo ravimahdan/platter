@@ -48,7 +48,7 @@
   <releases>
     <release version="@TILDE@" type="@KIND@" date="@DATE@">
       <description>
-        <p>Second version to try out, before 0.1.0. The sidebar has the files you used last, under "Recent". A window that was maximised when it was closed is maximised again the next time.</p>
+        <p>Third version to try out, before 0.1.0. Each folder remembers how it is shown: the view, the size of the icons and the order. In questions and in the list, Enter and Space are for the button that Tab has led to, so that Enter on "Cancel" no longer does what was asked about.</p>
       </description>
     </release>
   </releases>

@@ -1,6 +1,6 @@
 # Is it ready to be released?
 
-**NO, NOT YET.** State: 1 January 2027. 0.1.0-rc.2 is a test version for those who check it and try it out. It is not the release that this page is about.
+**NO, NOT YET.** State: 2 January 2027. 0.1.0-rc.3 is a test version for those who check it and try it out. It is not the release that this page is about.
 
 This page has been wrong twice. It said "ready for beta testing", and then an independent check found 25 faults (B01 to B25), 11 of which could destroy files. It said that all but one had been corrected, and then a second check found 15 more (N01 to N15) in the corrected program, 7 of which could destroy files. 13 of these have been corrected, each with a test that fails on the old program. The other two were N05, of which a small part is left, and N11, the decisions of the owner, which have been made. Two things are missing:
 

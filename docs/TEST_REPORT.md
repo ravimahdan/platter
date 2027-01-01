@@ -31,6 +31,22 @@ On 1 January 2027 "Recent" was added to the sidebar, its icon and that of the Tr
 | `clippy`, `rustfmt`, `cargo doc`, `shellcheck` | no warnings |
 | Packages, coverage, `cargo deny` | not run on this computer. GitHub makes and tries the packages, and runs `cargo deny`, for every version |
 
+Later that day each folder got a view of its own, and Enter and Space were put right in questions. After that, on the same computer, which had got a newer system in the meantime (Ubuntu 26.04 below Linux Mint):
+
+| After these changes, 0.1.0-rc.3 | |
+|---|---|
+| Automatic tests | 524 passed, 0 failed, 8 ignored, with Rust 1.96 |
+| Found on the way | four faults in the new views, each with a test that failed before the correction: windows that closed at once lost the views of each other, views that could not be written were lost, keys changed the view of folders out of sight, and views could not be forgotten while the setting was off |
+| A full drive, random use for 30 seconds, 10,000 files | passed |
+| A drive that hangs | passed, but not with `scripts/test-hung-drive.sh`: AppArmor of the newer system does not let `bwrap` mount. The same tests were started with `unshare` instead |
+| The program itself on a virtual X11 screen | the views are there after a restart. With 2000 folders remembered, the first frame comes after about 60 ms instead of 50 |
+| Six file systems, the pulled and the slow stick, power cuts | passed |
+| Wayland, on Ubuntu 24.04 | all 30 passed, with the program from `scripts/build-portable.sh`: one made on the newer system does not start there |
+| Servers | not run: AppArmor of the newer system does not let the service for servers mount in a container. This part of the program is the same as in 0.1.0-rc.2, where it passed |
+| `clippy`, `rustfmt`, `cargo doc` | no warnings |
+| Packages | the `.deb` on Ubuntu 26.04. GitHub makes and tries all of them, and runs `cargo deny`, for every version |
+| Coverage | not run |
+
 ## Result
 
 | | |
