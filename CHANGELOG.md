@@ -4,6 +4,16 @@ What changed for users. The format follows [Keep a Changelog](https://keepachang
 
 ## [Unreleased]
 
+### Security
+
+- Enter on "Cancel" did what the question had asked about: a file was deleted for good, or a password sent to a server. In every question, Enter is now for the button that Tab has led to, and for the usual answer only if there is none
+- Enter on a button or a place that Tab had led to opened the file that was selected, which could be a program, instead of using the button. Space did both
+
+### Fixed
+
+- In the settings under "More", the buttons seemed to do nothing: the actions and the shortcuts came up only after "Done", and the folder opened behind the settings. They come to the front now, and the settings come back after the first two
+- Ctrl+L and Ctrl+F during quick look put what was typed behind it. Quick look closes now
+
 ## [0.1.0-rc.2] - 2027-01-01
 
 The second test version, before 0.1.0. As with the first one, **try it only on files that you have a second copy of**: see "What can still cost a file" in `docs/KNOWN_ISSUES.md`.

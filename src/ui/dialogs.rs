@@ -697,8 +697,8 @@ impl App {
         // While a list to choose from is open, the keys and the click beside it
         // are for that list.
         let choosing = egui::Popup::is_any_open(ctx);
-        let (enter, esc) =
-            ctx.input(|i| (!choosing && super::theme::struck(i, Key::Enter), i.key_pressed(Key::Escape)));
+        let enter = !choosing && super::theme::usual_answer(ctx);
+        let esc = ctx.input(|i| i.key_pressed(Key::Escape));
         let frame = egui::Frame::NONE
             .fill(t.card)
             .corner_radius(14)

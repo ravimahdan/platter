@@ -94,9 +94,12 @@ impl App {
                 s.push('/');
             }
             self.path_edit = Some((s, false));
+            // It would cover what is typed.
+            self.quick = None;
         }
         if hit(c, Key::F) {
             self.focus_search = true;
+            self.quick = None;
         }
         // Before the ones with only Ctrl, which would answer to these as well.
         const CA: Modifiers = Modifiers { alt: true, ..Modifiers::COMMAND };
@@ -251,6 +254,7 @@ impl App {
             return;
         }
         let paths = |s: &Self| s.tabs[s.active].paths();
+        let on_button = theme::on_button(ctx);
         if once(Modifiers::SHIFT, Key::Delete) {
             let p = paths(self);
             self.actions.push(Action::AskDelete(p));
@@ -274,7 +278,7 @@ impl App {
                 .map(|&i| tab.listing.path_of(i as usize))
                 .collect();
             self.actions.extend(dirs.into_iter().take(10).map(|p| Action::NewTab(Loc::Folder(p))));
-        } else if once(Modifiers::NONE, Key::Enter) {
+        } else if !on_button && once(Modifiers::NONE, Key::Enter) {
             self.actions.push(Action::OpenSelection);
         }
         if hit(Modifiers::NONE, Key::Escape) {
@@ -362,6 +366,7 @@ impl App {
                         self.paste(Some(s));
                     }
                 }
+                egui::Event::Text(s) if s == " " && on_button => {}
                 egui::Event::Text(s) if s == " " && self.tab().filter.is_empty() => {
                     self.actions.push(Action::QuickLook)
                 }
@@ -426,10 +431,16 @@ impl App {
     }
 
     pub(super) fn walk(&mut self, by: isize, extend: bool) {
-        let tab = self.tab_mut();
-        if tab.rows.is_empty() {
+        if self.tab().rows.is_empty() {
             return;
         }
+        // As with a click on a file, the next key is for the list.
+        self.out.ctx.memory_mut(|m| {
+            if let Some(f) = m.focused() {
+                m.surrender_focus(f);
+            }
+        });
+        let tab = self.tab_mut();
         let last = tab.rows.len() as isize - 1;
         let to = match tab.cursor.and_then(|c| tab.row_of(c)) {
             Some(r) => (r as isize).saturating_add(by).clamp(0, last),

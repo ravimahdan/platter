@@ -505,6 +505,19 @@ pub fn struck(i: &egui::InputState, k: egui::Key) -> bool {
     i.events.iter().any(|e| matches!(e, egui::Event::Key { key, pressed: true, repeat: false, .. } if *key == k))
 }
 
+/// Whether Tab has led to a button. Enter and Space are only for that one then.
+pub fn on_button(ctx: &egui::Context) -> bool {
+    let something = ctx.memory(|m| m.focused().is_some());
+    something && !ctx.text_edit_focused()
+}
+
+/// Enter, for the usual answer of a dialog. Not on "Cancel", which must never
+/// delete anything.
+pub fn usual_answer(ctx: &egui::Context) -> bool {
+    let pressed = ctx.input(|i| struck(i, egui::Key::Enter));
+    pressed && !on_button(ctx)
+}
+
 /// A square button with an icon.
 pub fn icon_button_at(
     ui: &egui::Ui,

@@ -325,6 +325,8 @@ impl App {
             Action::OpenTemplates => match places::user_dir("XDG_TEMPLATES_DIR", "Templates") {
                 Some(d) => match std::fs::create_dir_all(&d) {
                     Ok(()) => {
+                        // The settings have a button for it, and would cover the folder.
+                        self.dialog.take_if(|d| matches!(d, Dialog::Settings(_)));
                         self.new_tab(Loc::Folder(d));
                         self.say("Put any file into this folder, and it shows up under “New”.".into(), false);
                     }
@@ -542,7 +544,7 @@ impl App {
                 e.a.on_space = space;
                 self.show(Dialog::Action(Box::new(e)));
             }
-            Action::ManageActions => self.show(Dialog::Actions),
+            Action::ManageActions => self.show_over(Dialog::Actions),
             Action::SaveAction(a) => match actions::save(&a) {
                 Ok(_) => {
                     self.load_actions();
@@ -594,7 +596,7 @@ impl App {
                 self.show(Dialog::Props(Box::new(props::Props::new(items, self.next_id, slow, &self.out))));
             }
             Action::Settings => self.show(Dialog::Settings(Default::default())),
-            Action::Shortcuts => self.show(Dialog::Shortcuts),
+            Action::Shortcuts => self.show_over(Dialog::Shortcuts),
             Action::AppSize(by) => {
                 let now = self.cfg.app_size;
                 self.cfg.app_size = match by {

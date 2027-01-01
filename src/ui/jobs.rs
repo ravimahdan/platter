@@ -472,7 +472,8 @@ impl App {
             .inner_margin(22)
             .stroke(egui::Stroke::new(1.0, t.line))
             .shadow(ctx.global_style().visuals.window_shadow);
-        let (enter, esc) = ctx.input(|i| (super::theme::struck(i, Key::Enter), i.key_pressed(Key::Escape)));
+        let enter = super::theme::usual_answer(ctx);
+        let esc = ctx.input(|i| i.key_pressed(Key::Escape));
         let mut reply = None;
         egui::Modal::new(egui::Id::unique("question")).frame(frame).show(ctx, |ui| {
             let wide = if matches!(a.question, Question::Clash(_)) { 556.0f32 } else { 460.0 };

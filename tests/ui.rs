@@ -410,6 +410,37 @@ fn trash_undo_and_deleting_for_good() {
     assert_eq!(names(d), ["a.txt", "c.txt"]);
 }
 
+/// Enter is the usual answer of a question, but not while Tab has led to another.
+#[test]
+fn enter_on_cancel_does_not_delete() {
+    let t = setup();
+    let d = t.path();
+    put(&d.join("a.txt"), "a");
+    let mut w = Win::open(Some(d));
+    w.click("a.txt");
+    w.key(Modifiers::SHIFT, Key::Delete);
+    w.until("the question", |w| w.sees_part("for good?"));
+    for _ in 0..5 {
+        if !w.focused("Cancel") {
+            w.key(NONE, Key::Tab);
+        }
+    }
+    assert!(w.focused("Cancel"), "{}", w.tree());
+    w.key(NONE, Key::Enter);
+    w.until("no question", |w| !w.sees_part("for good?"));
+    w.steps(20);
+    w.idle();
+    assert_eq!(names(d), ["a.txt"]);
+    // In the settings it is for the part that has the focus, and they stay open.
+    w.key(CTRL, Key::Comma);
+    w.until("the settings", |w| w.sees("Done"));
+    w.h.query_all_by_label("More").last().unwrap().focus();
+    w.steps(2);
+    w.key(NONE, Key::Enter);
+    w.until("the other part", |w| w.sees("Types of new files"));
+    assert!(w.sees("Done"));
+}
+
 // ----------------------------------------------------------------- archives
 
 #[test]
@@ -749,6 +780,25 @@ fn quick_look_at_every_kind() {
     assert_eq!(names(d).len(), 13);
 }
 
+/// What is typed must be seen: quick look would cover the path and the search.
+#[test]
+fn quick_look_makes_room_for_typing() {
+    let t = setup();
+    let d = t.path();
+    put(&d.join("a.txt"), "a");
+    let mut w = Win::open(Some(d));
+    for k in [Key::L, Key::F] {
+        w.click("a.txt");
+        w.write(" ");
+        w.until("quick look", |w| w.sees("Close  (Space)"));
+        w.key(CTRL, k);
+        w.until("a field to type in", |w| w.writing());
+        assert!(!w.sees("Close  (Space)"), "{k:?}");
+        w.key(NONE, Key::Escape);
+        w.key(NONE, Key::Escape);
+    }
+}
+
 #[test]
 fn properties_change_rights() {
     use std::os::unix::fs::PermissionsExt;
@@ -834,6 +884,37 @@ fn an_action_of_ones_own() {
     w.click_top("More");
     w.steps(5);
     w.key(NONE, Key::Escape);
+}
+
+/// Not behind the settings, and not only once they are closed.
+#[test]
+fn what_the_settings_open_comes_to_the_front() {
+    let t = setup();
+    let mut w = Win::open(Some(t.path()));
+    w.key(CTRL, Key::Comma);
+    w.click_top("More");
+    w.until("this part", |w| w.sees("Types of new files"));
+
+    w.click("Show");
+    w.until("the shortcuts", |w| w.sees("Filter this folder"));
+    assert!(!w.sees("Types of new files"));
+    w.key(NONE, Key::Escape);
+    w.until("the settings again, where they were", |w| w.sees("Types of new files"));
+
+    w.click("Change…");
+    w.until("the actions", |w| w.sees("Right-click actions"));
+    assert!(!w.sees("Types of new files"));
+    w.click("Add…");
+    w.until("a new one", |w| w.sees("Add to the right-click menu"));
+    w.click("Cancel");
+    w.until("the settings again, where they were", |w| w.sees("Types of new files"));
+
+    // The folder is in the window itself, so the settings make room and stay away.
+    w.click("Open folder");
+    w.until("the folder", |w| w.sees_part("Put any file into this folder"));
+    w.steps(20);
+    assert!(!w.sees("Types of new files"));
+    assert!(!w.sees("Done"));
 }
 
 /// The last one first, whatever the folders are sorted by, and up to date by itself.
@@ -1401,6 +1482,39 @@ fn everything_has_a_name_for_screen_readers() {
     w.click("Overview");
     w.steps(5);
     check(&w, "the overview");
+}
+
+/// Not for the file that is selected, which could be any program.
+#[test]
+fn enter_and_space_are_for_the_button_that_tab_led_to() {
+    let t = setup();
+    let d = t.path();
+    put(&d.join("a.txt"), "a");
+    put(&d.join("b/inside.txt"), "b");
+    let mut w = Win::open(Some(d));
+    w.click("b");
+    w.h.query_all_by_label("Trash").next().unwrap().focus();
+    w.steps(2);
+    assert!(w.focused("Trash"));
+    w.key(NONE, Key::Enter);
+    w.until("the Trash", |w| w.h.state().looking_at().is_none());
+    w.visit(d);
+    w.click("a.txt");
+    w.h.query_all_by_label("Trash").next().unwrap().focus();
+    w.steps(2);
+    // The key and its text come together, as from a real keyboard.
+    let key = Event::Key { key: Key::Space, physical_key: None, pressed: true, repeat: false, modifiers: NONE };
+    w.h.input_mut().events.extend([key, Event::Text(" ".into())]);
+    w.until("the Trash again", |w| w.h.state().looking_at().is_none());
+    assert!(!w.sees("Close  (Space)"));
+    // Choosing a file with the arrows gives the keys back to the list.
+    w.visit(d);
+    w.h.query_all_by_label("Trash").next().unwrap().focus();
+    w.steps(2);
+    w.key(NONE, Key::Home);
+    w.until("the list to have the keys", |w| !w.focused("Trash"));
+    w.key(NONE, Key::Enter);
+    w.until("the folder", |w| w.sees("inside.txt"));
 }
 
 #[test]

@@ -105,6 +105,7 @@ The name of a test says where it is: `safety::…` is in `tests/safety.rs`, `job
 |---|---|---|---|---|---|---|---|---|
 | DEL-P01 | window on an empty folder | Shift+Delete, then "Delete" | Gone, after a question | as expected | E2 | auto | passed | `ui::trash_undo_and_deleting_for_good` |
 | DEL-P02 | empty folder | Delete a link | What it leads to stays | as expected | E1 | auto | passed | `file_ops::deleting_a_link_keeps_its_target` |
+| DEL-P03 | window on an empty folder | Shift+Delete, Tab to "Cancel", Enter | Nothing is deleted | as expected | E2 | auto | passed | `ui::enter_on_cancel_does_not_delete` |
 | DEL-B01 | empty folder | A tree thousands of folders deep | Gone, without a crash | as expected | E1 | auto | passed | `safety::f21_folders_thousands_deep` |
 | DEL-B02 | drive of 4 MB | With no room left on the drive | Deleting still works | as expected | E5 | auto | passed | `full_disk::a_tiny_drive` |
 | DEL-C01 | empty folder | Stop before it begins | Nothing is touched | as expected | E1 | auto | passed | `edges::stopped_before_it_begins` |
@@ -240,6 +241,7 @@ The name of a test says where it is: `safety::…` is in `tests/safety.rs`, `job
 | LOOK-P02 | window on an empty folder | Documents, films, music | Pages, picture and sound | as expected | E2 | auto | passed | `window_programs::looks_at_documents_films_and_music` |
 | LOOK-P03 | window on an empty folder | Archives, long texts, fonts | Contents, any line, letters | as expected | E2 | auto | passed | `window_programs::looks_into_archives_texts_and_fonts` |
 | LOOK-P04 | empty folder | Photos turned by the camera | Upright | as expected | E1 | auto | passed | `thumbs::large_photos_keep_their_shape_and_direction` |
+| LOOK-P05 | window on an empty folder | Ctrl+L and Ctrl+F during quick look | Quick look makes room for what is typed | as expected | E2 | auto | passed | `ui::quick_look_makes_room_for_typing` |
 | LOOK-B01 | empty folder | A text with very long lines; other encodings; made shorter while it is read | Shown, no crash | as expected | E1 | auto | passed | `damaged_files::texts_of_any_kind` |
 
 ## DRIVE: Drives
@@ -292,6 +294,7 @@ The name of a test says where it is: `safety::…` is in `tests/safety.rs`, `job
 | SET-B01 | empty folder | A desktop theme with odd colours | Still readable | as expected | E1 | auto | passed | `theme::any_palette_stays_readable` |
 | SET-P04 | empty folder | Every date style, 12 and 24 hours | As the language or the setting says | as expected | E1 | auto | passed | `dates::every_style` |
 | SET-P05 | window without a folder | Begin with Home | A new window and a new tab show Home | as expected | E2 | auto | passed | `ui::it_can_begin_in_home` |
+| SET-P06 | window on an empty folder | Every button under "More" | What it opens is in front; the settings come back after the actions and the shortcuts | as expected | E2 | auto | passed | `ui::what_the_settings_open_comes_to_the_front` |
 | SET-B02 | empty folder | The app icon in the colours of the desktop, on and off | Only our own icon files are replaced and removed | as expected | E1 | auto | passed | `appicon::only_our_own_files_are_replaced_and_removed` |
 
 ## MENU: Own entries in the right-click menu
@@ -315,3 +318,4 @@ The name of a test says where it is: `safety::…` is in `tests/safety.rs`, `job
 |---|---|---|---|---|---|---|---|---|
 | READ-P01 | window on an empty folder | Go through every window with the Tab key | Every control has a name | as expected | E2 | auto | passed | `ui::everything_has_a_name_for_screen_readers` |
 | READ-P02 | window on an empty folder | The menu key, then arrows and Enter | The menu opens and works | as expected | E2 | auto | passed | `ui::the_menu_key_opens_a_menu_for_the_arrow_keys` |
+| READ-P03 | window on an empty folder | Tab to a place in the sidebar, then Enter or Space, while a file is selected | The place opens, and not the file. The arrows give the keys back to the list | as expected | E2 | auto | passed | `ui::enter_and_space_are_for_the_button_that_tab_led_to` |

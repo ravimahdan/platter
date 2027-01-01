@@ -14,6 +14,15 @@ impl App {
         if now { self.dialog = Some(d) } else { self.waiting.push_back(d) }
     }
 
+    /// Bring up a dialog that the open one has a button for. That one comes back
+    /// afterwards.
+    pub(super) fn show_over(&mut self, d: Dialog) {
+        if let Some(below) = self.dialog.take() {
+            self.waiting.push_front(below);
+        }
+        self.show(d);
+    }
+
     /// Whether something that has waited may come up now. Not with the key that
     /// ended what it has waited for, or that key would answer it, unread.
     pub(super) fn may_come_up(&self, ctx: &egui::Context) -> bool {
