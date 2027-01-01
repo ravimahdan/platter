@@ -1,6 +1,6 @@
 # Is it ready to be released?
 
-**NO, NOT YET.** State: 2 January 2027. 0.1.0-rc.3 is a test version for those who check it and try it out. It is not the release that this page is about.
+**NO, NOT YET.** State: 2 January 2027. 0.1.0-rc.4 is a test version for those who check it and try it out. It is not the release that this page is about.
 
 This page has been wrong twice. It said "ready for beta testing", and then an independent check found 25 faults (B01 to B25), 11 of which could destroy files. It said that all but one had been corrected, and then a second check found 15 more (N01 to N15) in the corrected program, 7 of which could destroy files. 13 of these have been corrected, each with a test that fails on the old program. The other two were N05, of which a small part is left, and N11, the decisions of the owner, which have been made. Two things are missing:
 
@@ -35,7 +35,7 @@ After these, a beta makes sense, and not more: nearly everything was tested by m
 | No warnings of the compiler, `clippy`, `rustfmt`, `cargo doc` | ✔ | |
 | Coverage: 85 % of everything | ✔ | 86.20 % |
 | Coverage: 95 % of the work on files | ✘ | 91.90 %; the rest are errors that are hard to bring about |
-| No known holes in libraries, licences fit | ✔ | libraries unchanged; the licences were checked before the second corrections |
+| No known holes in libraries, licences fit | ✔ | `cargo deny` on GitHub, for every version. It kept back 0.1.0-rc.3, for a fault in `zbus` that has been corrected since |
 | Packages can be installed, used, installed again, removed | ✔ | the newest ones on eight distributions: [matrix](COMPATIBILITY_MATRIX.md) |
 | Upgrade from an older version | – | there is none |
 | By hand on a real desktop | ✘ | [MANUAL_TESTING.md](MANUAL_TESTING.md) |

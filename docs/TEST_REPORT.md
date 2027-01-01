@@ -33,7 +33,7 @@ On 1 January 2027 "Recent" was added to the sidebar, its icon and that of the Tr
 
 Later that day each folder got a view of its own, and Enter and Space were put right in questions. After that, on the same computer, which had got a newer system in the meantime (Ubuntu 26.04 below Linux Mint):
 
-| After these changes, 0.1.0-rc.3 | |
+| After these changes, 0.1.0-rc.4 | |
 |---|---|
 | Automatic tests | 524 passed, 0 failed, 8 ignored, with Rust 1.96 |
 | Found on the way | four faults in the new views, each with a test that failed before the correction: windows that closed at once lost the views of each other, views that could not be written were lost, keys changed the view of folders out of sight, and views could not be forgotten while the setting was off |
@@ -46,6 +46,7 @@ Later that day each folder got a view of its own, and Enter and Space were put r
 | `clippy`, `rustfmt`, `cargo doc` | no warnings |
 | Packages | the `.deb` on Ubuntu 26.04. GitHub makes and tries all of them, and runs `cargo deny`, for every version |
 | Coverage | not run |
+| `zbus` 5.19.3 instead of 5.19.2, the last change of all | the automatic tests, `clippy` and the packages again; the other lines are from before it |
 
 ## Result
 

@@ -1,6 +1,6 @@
 # Installing Platter
 
-> **0.1.0-rc.3 is a test version, before 0.1.0.** It is not approved for daily use: try it only on files that you have a second copy of. If you have a Platter with the number 0.1.0 from before, remove it first; your system takes that one for the newer of the two. [Which packages are which](docs/RELEASE_READINESS.md#packages)
+> **0.1.0-rc.4 is a test version, before 0.1.0.** It is not approved for daily use: try it only on files that you have a second copy of. If you have a Platter with the number 0.1.0 from before, remove it first; your system takes that one for the newer of the two. [Which packages are which](docs/RELEASE_READINESS.md#packages)
 
 Nothing has to be built. Download the file for your system and `SHA256SUMS` from the [Releases page](https://github.com/ravimahdan/platter/releases). Then check that it arrived intact:
 
@@ -10,18 +10,18 @@ sha256sum --check --ignore-missing SHA256SUMS
 
 | System | File |
 |---|---|
-| Debian 12+, Ubuntu 22.04+, Linux Mint 21+, Pop!_OS, Zorin OS | `platter_0.1.0-rc.3_amd64.deb` |
-| Fedora, openSUSE, Rocky Linux, AlmaLinux, RHEL 8+ | `platter-0.1.0-rc.3-1.x86_64.rpm` |
+| Debian 12+, Ubuntu 22.04+, Linux Mint 21+, Pop!_OS, Zorin OS | `platter_0.1.0-rc.4_amd64.deb` |
+| Fedora, openSUSE, Rocky Linux, AlmaLinux, RHEL 8+ | `platter-0.1.0-rc.4-1.x86_64.rpm` |
 | Arch Linux, Manjaro, EndeavourOS | build with the `PKGBUILD` |
-| Any of them, without installing | `Platter-0.1.0-rc.3-x86_64.AppImage` |
-| Any of them, for you only | `platter-0.1.0-rc.3-linux-x86_64.tar.gz` |
+| Any of them, without installing | `Platter-0.1.0-rc.4-x86_64.AppImage` |
+| Any of them, for you only | `platter-0.1.0-rc.4-linux-x86_64.tar.gz` |
 
 Which of these have really been tried is in the [compatibility matrix](docs/COMPATIBILITY_MATRIX.md). Platter is not in the package sources of any distribution, on Flathub or in the AUR.
 
 ## Debian, Ubuntu, Linux Mint, Pop!_OS, Zorin OS
 
 ```sh
-sudo apt install ./platter_0.1.0-rc.3_amd64.deb
+sudo apt install ./platter_0.1.0-rc.4_amd64.deb
 ```
 
 * **Upgrade:** the same command with the newer file.
@@ -30,7 +30,7 @@ sudo apt install ./platter_0.1.0-rc.3_amd64.deb
 ## Fedora, Rocky Linux, AlmaLinux
 
 ```sh
-sudo dnf install ./platter-0.1.0-rc.3-1.x86_64.rpm
+sudo dnf install ./platter-0.1.0-rc.4-1.x86_64.rpm
 ```
 
 * **Upgrade:** the same command with the newer file.
@@ -41,7 +41,7 @@ The packages are not signed. Newer versions of `rpm` therefore refuse `rpm -U`; 
 ## openSUSE
 
 ```sh
-sudo zypper install --allow-unsigned-rpm ./platter-0.1.0-rc.3-1.x86_64.rpm
+sudo zypper install --allow-unsigned-rpm ./platter-0.1.0-rc.4-1.x86_64.rpm
 ```
 
 * **Upgrade:** the same command with the newer file.
@@ -49,7 +49,7 @@ sudo zypper install --allow-unsigned-rpm ./platter-0.1.0-rc.3-1.x86_64.rpm
 
 ## Arch Linux, Manjaro, EndeavourOS
 
-Put `PKGBUILD` and `platter-0.1.0-rc.3.tar.gz` into an empty folder, then:
+Put `PKGBUILD` and `platter-0.1.0-rc.4.tar.gz` into an empty folder, then:
 
 ```sh
 makepkg --syncdeps --install
@@ -67,8 +67,8 @@ The AppImage, the `.tar.gz` and the Flatpak cannot bring such a file, as it only
 ## AppImage
 
 ```sh
-chmod +x Platter-0.1.0-rc.3-x86_64.AppImage
-./Platter-0.1.0-rc.3-x86_64.AppImage
+chmod +x Platter-0.1.0-rc.4-x86_64.AppImage
+./Platter-0.1.0-rc.4-x86_64.AppImage
 ```
 
 It needs nothing installed besides the graphics driver, and `udisks2` to mount and eject drives, which nearly every desktop has. Where FUSE is missing, start it with `--appimage-extract-and-run`. To upgrade, replace the file. To uninstall, delete it.
@@ -76,8 +76,8 @@ It needs nothing installed besides the graphics driver, and `udisks2` to mount a
 ## For you only, without root
 
 ```sh
-tar -xzf platter-0.1.0-rc.3-linux-x86_64.tar.gz
-cd platter-0.1.0-rc.3-linux-x86_64
+tar -xzf platter-0.1.0-rc.4-linux-x86_64.tar.gz
+cd platter-0.1.0-rc.4-linux-x86_64
 ./install.sh
 ```
 
@@ -93,7 +93,7 @@ It writes down what it has installed, in `share/doc/platter/installed-files`. A 
 ## Flatpak
 
 ```sh
-flatpak install --user --bundle platter-0.1.0-rc.3-x86_64.flatpak
+flatpak install --user --bundle platter-0.1.0-rc.4-x86_64.flatpak
 flatpak run io.github.ravimahdan.Platter
 ```
 

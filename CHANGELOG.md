@@ -4,9 +4,9 @@ What changed for users. The format follows [Keep a Changelog](https://keepachang
 
 ## [Unreleased]
 
-## [0.1.0-rc.3] - 2027-01-02
+## [0.1.0-rc.4] - 2027-01-02
 
-The third test version, before 0.1.0. As with the others, **try it only on files that you have a second copy of**: see "What can still cost a file" in `docs/KNOWN_ISSUES.md`.
+The third test version, before 0.1.0. There is no 0.1.0-rc.3: it was made, but never published, because of a fault in a library. As with the others, **try it only on files that you have a second copy of**: see "What can still cost a file" in `docs/KNOWN_ISSUES.md`.
 
 ### Added
 
@@ -16,6 +16,7 @@ The third test version, before 0.1.0. As with the others, **try it only on files
 
 - Enter on "Cancel" did what the question had asked about: a file was deleted for good, or a password sent to a server. In every question, Enter is now for the button that Tab has led to, and for the usual answer only if there is none
 - Enter on a button or a place that Tab had led to opened the file that was selected, which could be a program, instead of using the button. Space did both
+- A library for the connection to screen readers, `zbus`, could come to a stop and not answer them any more ([RUSTSEC-2026-0752](https://rustsec.org/advisories/RUSTSEC-2026-0752)). Platter has the corrected one now
 
 ### Fixed
 

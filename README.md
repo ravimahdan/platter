@@ -12,7 +12,7 @@
 
 Platter shows every drive with its size, used and free space, and what is taking up the room. It is written in Rust, draws on the graphics card, and stays quick in folders with 100,000 files.
 
-> **Status: 0.1.0-rc.3, a test version. 0.1.0 is not approved for release yet.** Two independent checks found ways to lose files, the second one also in the corrected program. Those have been corrected too, but nobody else has checked that yet, and a small risk is known to remain. Until then, use it only on files that you have a second copy of. More is in [Is it ready to be released?](docs/RELEASE_READINESS.md) and [Known issues](docs/KNOWN_ISSUES.md).
+> **Status: 0.1.0-rc.4, a test version. 0.1.0 is not approved for release yet.** Two independent checks found ways to lose files, the second one also in the corrected program. Those have been corrected too, but nobody else has checked that yet, and a small risk is known to remain. Until then, use it only on files that you have a second copy of. More is in [Is it ready to be released?](docs/RELEASE_READINESS.md) and [Known issues](docs/KNOWN_ISSUES.md).
 
 | | |
 |---|---|
@@ -65,9 +65,9 @@ Nothing has to be built. Download the file for your system, and run the command 
 
 | System | Download | Then |
 |---|---|---|
-| Ubuntu, Linux Mint, Debian, Pop!_OS, Zorin OS | [`platter_0.1.0-rc.3_amd64.deb`](https://github.com/ravimahdan/platter/releases/download/v0.1.0-rc.3/platter_0.1.0-rc.3_amd64.deb) | `sudo apt install ./platter_0.1.0-rc.3_amd64.deb` |
-| Fedora, Rocky Linux, AlmaLinux | [`platter-0.1.0-rc.3-1.x86_64.rpm`](https://github.com/ravimahdan/platter/releases/download/v0.1.0-rc.3/platter-0.1.0-rc.3-1.x86_64.rpm) | `sudo dnf install ./platter-0.1.0-rc.3-1.x86_64.rpm` |
-| Any other, without installing | [`Platter-0.1.0-rc.3-x86_64.AppImage`](https://github.com/ravimahdan/platter/releases/download/v0.1.0-rc.3/Platter-0.1.0-rc.3-x86_64.AppImage) | `chmod +x Platter-0.1.0-rc.3-x86_64.AppImage`, then open it |
+| Ubuntu, Linux Mint, Debian, Pop!_OS, Zorin OS | [`platter_0.1.0-rc.4_amd64.deb`](https://github.com/ravimahdan/platter/releases/download/v0.1.0-rc.4/platter_0.1.0-rc.4_amd64.deb) | `sudo apt install ./platter_0.1.0-rc.4_amd64.deb` |
+| Fedora, Rocky Linux, AlmaLinux | [`platter-0.1.0-rc.4-1.x86_64.rpm`](https://github.com/ravimahdan/platter/releases/download/v0.1.0-rc.4/platter-0.1.0-rc.4-1.x86_64.rpm) | `sudo dnf install ./platter-0.1.0-rc.4-1.x86_64.rpm` |
+| Any other, without installing | [`Platter-0.1.0-rc.4-x86_64.AppImage`](https://github.com/ravimahdan/platter/releases/download/v0.1.0-rc.4/Platter-0.1.0-rc.4-x86_64.AppImage) | `chmod +x Platter-0.1.0-rc.4-x86_64.AppImage`, then open it |
 
 After that, Platter is in the applications menu. Only the AppImage does not add itself there.
 
